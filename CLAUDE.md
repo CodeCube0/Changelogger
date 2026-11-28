@@ -8,6 +8,8 @@ Changelogger mostra il changelog di Claude Code in modo leggibile e genera promp
 
 - `app/`: app web statica in HTML, CSS e JavaScript puro. Nessuna dipendenza runtime: si apre così com'è, senza build.
 - `build.mjs`: genera `dist/` (HTML e CSS minificati, JS minificato e offuscato) con `npm run build`.
+- `.github/workflows/pages.yml`: a ogni push su `main` esegue la build e pubblica `dist/` su GitHub Pages.
+- Versione dell'app: solo in `package.json` (`version`). `build.mjs` la inserisce nell'etichetta `.app-version` di `index.html`, che nei sorgenti mostra `dev`.
 - `ultimo-changelog-claude-code.command`: script bash per macOS che copia l'ultima versione negli appunti.
 
 ## Regole

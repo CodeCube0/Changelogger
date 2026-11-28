@@ -97,6 +97,18 @@ npm run build
 
 Crea `dist/` con tre file: `index.html` e `style.css` minificati, `app.js` (che unisce `prompts.js` e `app.js`) minificato e offuscato. Anche `dist/index.html` si apre da file. `dist/` non è versionata.
 
+### Versione dell'app
+
+Il numero di versione sta solo in `package.json` (campo `version`, si parte da `1.0.0`). La build lo scrive nell'etichetta accanto al titolo; aprendo `app/` senza build l'etichetta mostra `dev`. Per una nuova versione:
+
+```
+npm version patch --no-git-tag-version   # 1.0.0 -> 1.0.1 (oppure minor / major)
+```
+
+### Pubblicazione su GitHub Pages
+
+Il workflow `.github/workflows/pages.yml` parte a ogni push su `main` (o a mano dalla scheda Actions): installa le dipendenze, esegue `npm run build` e pubblica `dist/` su GitHub Pages. Gli altri branch non vengono pubblicati.
+
 ## Fonti dei dati
 
 - Changelog: `https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md`
