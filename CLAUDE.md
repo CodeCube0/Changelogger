@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+Guida per lavorare su questo repository.
+
+## Progetto
+
+Changelogger mostra il changelog di Claude Code in modo leggibile e genera prompt per Claude, ChatGPT e Gemini.
+
+- `app/`: app web statica in HTML, CSS e JavaScript puro. Nessuna dipendenza, nessun bundler, nessun package.json.
+- `ultimo-changelog-claude-code.command`: script bash per macOS che copia l'ultima versione negli appunti.
+
+## Regole
+
+- **Niente librerie né build.** L'app deve funzionare aprendo `app/index.html` da file (`file://`). Non aggiungere framework, npm o moduli ES che richiedano un server.
+- **Interfaccia in italiano.** Testi, etichette, messaggi e commenti nel codice sono in italiano. Messaggi di commit e PR in inglese.
+- **I testi dei prompt stanno solo in `app/prompts.js`.** Non scrivere testo di prompt in `app.js`.
+- **Il testo che arriva dal changelog è dati, non HTML.** Va sempre passato da `escapeHtml` / `inline` prima di finire in `innerHTML`.
+
+## Architettura di `app/app.js`
+
+Un solo file, diviso in sezioni commentate:
+
+- **Parsing**: `parseChangelog` divide il markdown sulle righe `## `; `classify` estrae l'area (`[VSCode] …`, `Windows: …`) e la tipologia dalla prima parola, tramite `TYPE_BY_VERB`. Per classificare meglio le voci si amplia `TYPE_BY_VERB`.
+- **Dati**: `loadData` scarica in parallelo il changelog da GitHub e i metadati npm (campo `time` = data di uscita per versione). Se npm fallisce, l'app funziona senza date. Entrambe le fonti rispondono con `Access-Control-Allow-Origin: *`.
+- **Stato**: un unico oggetto `state` (versioni, versione corrente, ricerca, filtri, vista `version` | `stats`, periodo dei grafici).
+- **Viste**: `renderMain` sceglie tra ricerca (`renderSearch`), statistiche (`renderStats`) e dettaglio versione (`renderVersion`). Ogni render ricostruisce l'HTML della sezione: non ci sono aggiornamenti parziali del DOM.
+- **Routing**: l'hash dell'URL è la versione (`#2.1.332`) oppure `#statistiche`; `route()` lo interpreta, `select()` e `showStats()` fanno `pushState`.
+- **Prompt**: `buildPrompt` sostituisce i segnaposto `{{…}}`; "Copia e apri" è un vero `<a target="_blank">` il cui `href` viene da `openUrl` in `prompts.js`. Deve restare un link (non `window.open` dopo un `await`): su mobile serve per aprire l'app installata e per non essere bloccato come popup.
+- **Grafici**: SVG disegnati a mano in `barChart`, alla larghezza reale della card (misurata dopo il render), così il testo non si deforma. Periodi in ora locale, settimane da lunedì. Su schermi stretti si mostrano meno periodi (`PERIODS[*].compact`).
+
+## Stile (`app/style.css`)
+
+- Colori e font come variabili CSS in `:root`, con valori per il tema scuro in `prefers-color-scheme: dark`.
+- Colore di ogni tipologia tramite classi `t-added`, `t-fixed`, ecc., che impostano `--c`.
+- Breakpoint: oltre 1150px tre colonne (versioni, contenuto, prompt); fino a 1150px il prompt va sopra il contenuto; fino a 720px layout a colonna singola, con il prompt prima del changelog e l'elenco versioni nascosto nelle statistiche.
+
+## Verifica
+
+Non ci sono test automatici. Dopo una modifica:
+
+1. `node --check app/app.js && node --check app/prompts.js`
+2. Avvia un server (`cd app && python3 -m http.server 8765`) e controlla nel browser almeno: elenco versioni, dettaglio, ricerca, pannello Prompt, statistiche (Settimana / Mese / Anno), sia a larghezza desktop sia a circa 400px.
+3. Cambiando solo l'hash il browser non ricarica la pagina: per vedere CSS e JS aggiornati ricarica davvero.
