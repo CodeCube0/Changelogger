@@ -1,0 +1,15 @@
+{
+  "name": "changelogger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "html-minifier-terser": "^7.2.0",
+    "javascript-obfuscator": "^4.1.1",
+    "lightningcss": "^1.28.0",
+    "terser": "^5.36.0"
+  }
+}
