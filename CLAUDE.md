@@ -33,6 +33,7 @@ Un solo file, diviso in sezioni commentate:
 ## Stile (`app/style.css`)
 
 - Colori e font come variabili CSS in `:root`, con valori per il tema scuro in `prefers-color-scheme: dark`.
+- Animazioni: keyframes in fondo a `style.css` (sezione "Animazioni"), curve `--ease-out` / `--ease-spring`. Il ritardo a cascata usa le variabili `--i` (posizione) e `--d` (ritardo del gruppo) impostate da `app.js`. Le entrate che non devono ripetersi a ogni render si attivano con una classe: `.enter` (intestazione versione, elenco versioni), `.still` (grafici al resize), `replay()` per farle ripartire. `prefers-reduced-motion` le disattiva tutte.
 - Colore di ogni tipologia tramite classi `t-added`, `t-fixed`, ecc., che impostano `--c`.
 - Breakpoint: oltre 1150px tre colonne (versioni, contenuto, prompt); fino a 1150px il prompt va sopra il contenuto; fino a 720px layout a colonna singola, con il prompt prima del changelog e l'elenco versioni nascosto nelle statistiche.
 

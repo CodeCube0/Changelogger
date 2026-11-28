@@ -133,9 +133,17 @@ function inline(text, query = '') {
   }).join('');
 }
 
-function entryHtml(e, query) {
+// `i` è la posizione nell'elenco: ritarda l'animazione di entrata (fino a 15 voci).
+function entryHtml(e, query, i = 0) {
   const area = e.area ? `<span class="area">${escapeHtml(e.area)}</span>` : '';
-  return `<li class="entry t-${e.type}">${area}${inline(e.body, query)}</li>`;
+  return `<li class="entry t-${e.type}" style="--i:${Math.min(i, 15)}">${area}${inline(e.body, query)}</li>`;
+}
+
+// Fa ripartire un'animazione CSS legata a una classe.
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
 }
 
 // ---------- Render: elenco versioni ----------
@@ -152,21 +160,31 @@ function renderList() {
 
   let html = '';
   let lastMonth = null;
+  let n = 0;
   for (const v of visible) {
     const month = v.date ? monthFmt.format(v.date) : 'Data sconosciuta';
     if (month !== lastMonth) {
-      html += `<div class="month">${month}</div>`;
+      html += `<div class="month" style="--i:${n++}">${month}</div>`;
       lastMonth = month;
     }
     const meta = isToday(v.date)
       ? '<span class="v-new">oggi</span>'
       : v.date ? v.date.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
-    html += `<button class="v-item" type="button" data-v="${escapeHtml(v.version)}"
+    html += `<button class="v-item" type="button" data-v="${escapeHtml(v.version)}" style="--i:${n++}"
       aria-current="${state.view === 'version' && v === state.current}"><span class="v-num">${escapeHtml(v.version)}</span>
       <span class="v-meta">${meta}</span></button>`;
   }
   els.list.innerHTML = html || '<p class="status">Nessuna versione.</p>';
+
+  // L'elenco entra animato solo quando cambia (caricamento o ricerca),
+  // non a ogni selezione di versione.
+  const key = `${q}|${visible.length}`;
+  if (key !== lastListKey) {
+    lastListKey = key;
+    replay(els.list, 'enter');
+  }
 }
+let lastListKey = null;
 
 // ---------- Render: dettaglio versione ----------
 
@@ -179,21 +197,24 @@ function renderVersion(v) {
     `${v.entries.length} voci`,
   ].map((s) => `<span>${s}</span>`).join('');
 
-  const chips = TYPES.filter((t) => counts[t.id]).map((t) =>
-    `<button class="chip t-${t.id}" type="button" data-type="${t.id}"
+  const chips = TYPES.filter((t) => counts[t.id]).map((t, i) =>
+    `<button class="chip t-${t.id}" type="button" data-type="${t.id}" style="--i:${i}"
       aria-pressed="${!state.hiddenTypes.has(t.id)}">${t.label} <b>${counts[t.id]}</b></button>`
   ).join('');
 
   const sections = TYPES
     .filter((t) => counts[t.id] && !state.hiddenTypes.has(t.id))
     .map((t, i) => `
-      <section class="section t-${t.id}" style="animation-delay:${i * 40}ms">
+      <section class="section t-${t.id}" style="--d:${i * 60}ms">
         <h3>${t.label} <span>${counts[t.id]}</span></h3>
-        <ul class="entries">${v.entries.filter((e) => e.type === t.id).map((e) => entryHtml(e)).join('')}</ul>
+        <ul class="entries">${v.entries.filter((e) => e.type === t.id).map((e, j) => entryHtml(e, '', j)).join('')}</ul>
       </section>`).join('');
 
+  // L'intestazione si anima solo cambiando versione, non attivando i filtri.
+  const enter = v !== lastHeadVersion ? ' enter' : '';
+  lastHeadVersion = v;
   els.main.innerHTML = `
-    <header class="release-head">
+    <header class="release-head${enter}">
       <div class="release-kicker">
         ${isToday(v.date) ? '<span class="badge-today">Uscita oggi</span>' : ''}${kicker}
       </div>
@@ -202,20 +223,23 @@ function renderVersion(v) {
     </header>
     ${sections || '<p class="status">Nessuna voce con i filtri attivi.</p>'}`;
 }
+let lastHeadVersion = null;
 
 // ---------- Render: risultati di ricerca ----------
 
 function renderSearch() {
   const q = state.query.toLowerCase();
   let total = 0;
+  let shown = 0;
   const groups = state.versions.map((v) => {
     const hits = v.entries.filter((e) => e.text.toLowerCase().includes(q));
     total += hits.length;
     if (!hits.length) return '';
+    const d = Math.min(shown++, 8) * 50;
     const date = v.date ? `<span class="v-meta">${dateFmt.format(v.date)}</span>` : '';
-    return `<div class="result-group">
+    return `<div class="result-group" style="--d:${d}ms">
       <button type="button" data-v="${escapeHtml(v.version)}">${escapeHtml(v.version)}</button>${date}
-      <ul class="entries">${hits.map((e) => entryHtml(e, state.query)).join('')}</ul>
+      <ul class="entries">${hits.map((e, j) => entryHtml(e, state.query, j)).join('')}</ul>
     </div>`;
   }).join('');
 
@@ -312,7 +336,7 @@ function barChart(values, starts, period, typeLabel, width) {
     const top = y(v), h = padT + plotH - top;
     const r = Math.min(4, barW / 2, h);
     const shape = v
-      ? `<path d="M${x},${top + h} V${top + r} Q${x},${top} ${x + r},${top} H${x + barW - r} Q${x + barW},${top} ${x + barW},${top + r} V${top + h} Z"/>`
+      ? `<path style="--i:${i}" d="M${x},${top + h} V${top + r} Q${x},${top} ${x + r},${top} H${x + barW - r} Q${x + barW},${top} ${x + barW},${top + r} V${top + h} Z"/>`
       : '';
     const tip = `${periodLabel(starts[i], period, true)}: <strong>${v}</strong> ${typeLabel.toLowerCase()}`;
     return `<g class="bar" data-tip="${escapeHtml(tip)}">
@@ -324,7 +348,8 @@ function barChart(values, starts, period, typeLabel, width) {
     <g class="grid">${grid}</g>${bars}${xLabels}</svg>`;
 }
 
-function renderStats() {
+// `animate: false` ridisegna senza animazioni (es. al ridimensionamento della finestra).
+function renderStats({ animate = true } = {}) {
   const period = state.period;
   const compact = els.main.clientWidth < 560;
   const span = PERIODS[period][compact ? 'compact' : 'span'];
@@ -337,10 +362,10 @@ function renderStats() {
     body = '<p class="status">Date di rilascio non disponibili: impossibile costruire i grafici.</p>';
   } else {
     const n = stats.starts.length;
-    body = `<div class="chart-grid">${TYPES.map((t, i) => {
+    body = `<div class="chart-grid${animate ? '' : ' still'}">${TYPES.map((t, i) => {
       const values = stats.counts[t.id];
       const total = values.reduce((a, b) => a + b, 0);
-      return `<section class="chart-card t-${t.id}" style="animation-delay:${i * 40}ms">
+      return `<section class="chart-card t-${t.id}" style="--d:${i * 60}ms">
         <h3>${t.label}</h3>
         <p class="chart-kpi"><strong>${values[n - 1]}</strong> ${PERIODS[period].current}
           · ${values[n - 2] ?? 0} nel periodo precedente · ${total} in tutto il grafico</p>
@@ -399,6 +424,7 @@ function renderPrompt() {
     `<button type="button" role="tab" data-prompt="${p.id}" aria-selected="${p.id === def.id}">${p.name}</button>`
   ).join('');
   els.text.value = buildPrompt(def, state.current);
+  replay(els.text, 'swap');
   els.open.textContent = `Copia e apri ${def.name}`;
   els.hint.textContent = '';
   updateOpenLink();
@@ -414,7 +440,11 @@ function updateOpenLink() {
 
 function copyPrompt() {
   return navigator.clipboard.writeText(els.text.value)
-    .then(() => toast('Prompt copiato negli appunti'));
+    .then(() => {
+      toast('Prompt copiato negli appunti');
+      replay(els.copy, 'done');
+      setTimeout(() => els.copy.classList.remove('done'), 900);
+    });
 }
 
 let toastTimer;
@@ -538,7 +568,7 @@ els.main.addEventListener('pointerleave', () => { els.tip.hidden = true; });
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (state.view === 'stats' && !state.query) renderStats(); }, 150);
+  resizeTimer = setTimeout(() => { if (state.view === 'stats' && !state.query) renderStats({ animate: false }); }, 150);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -554,7 +584,7 @@ document.addEventListener('keydown', (e) => {
 // ---------- Avvio ----------
 
 async function init() {
-  els.main.innerHTML = '<div class="status">Carico i changelog…</div>';
+  els.main.innerHTML = '<div class="status loading">Carico i changelog</div>';
   els.panel.hidden = true;
   try {
     const { versions, datesOk } = await loadData();
