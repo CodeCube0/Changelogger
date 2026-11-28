@@ -195,12 +195,23 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .v-new { color: var(--accent); font-weight: 600; }
 
 /* ---------- Main ---------- */
-.main { overflow-y: auto; padding: 36px clamp(20px, 4vw, 56px) 80px; outline: none; }
+.main { --pad-x: clamp(20px, 4vw, 56px); overflow-y: auto; padding: 36px var(--pad-x) 80px; outline: none; }
 
 .status { color: var(--ink-2); font-style: italic; padding: 40px 0; }
 .status.error { color: var(--t-fixed); font-style: normal; }
 
-.release-head { border-bottom: 1px solid var(--rule); padding-bottom: 20px; margin-bottom: 8px; animation: rise .35s ease both; }
+/* Intestazione fissa in alto mentre si scorre il changelog: lo sfondo
+   copre tutta la larghezza della colonna, padding laterale compreso */
+.release-head {
+  /* .main ha 36px di padding in alto: senza compensarlo resterebbe una fascia
+     scoperta sopra l'intestazione */
+  position: sticky; top: -36px; z-index: 2;
+  background: var(--paper);
+  margin: -16px calc(-1 * var(--pad-x)) 8px;
+  padding: 16px var(--pad-x) 20px;
+  border-bottom: 1px solid var(--rule);
+  animation: rise .35s ease both;
+}
 .release-kicker {
   font: 12px var(--f-mono); color: var(--ink-3);
   text-transform: uppercase; letter-spacing: 0.1em;
@@ -374,6 +385,8 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
   .prompt-panel { min-height: auto; grid-column: 2; grid-row: 1; border-left: 0; border-bottom: 1px solid var(--rule); padding: 16px clamp(16px, 4vw, 56px); }
   .prompt-text { flex: none; min-height: 0; height: 120px; resize: vertical; }
   .main { grid-column: 2; grid-row: 2; overflow: visible; }
+  /* Qui scorre .layout, che non ha padding */
+  .release-head { top: 0; }
   .layout { overflow-y: auto; }
   .rail { position: sticky; top: 0; max-height: 100%; grid-row: span 2; }
 }
@@ -400,5 +413,5 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
   .prompt-panel { order: 2; padding: 14px 16px; }
   .panel-title { display: none; }
   .main { order: 3; }
-  .main { padding: 24px 16px 40px; }
+  .main { --pad-x: 16px; padding: 24px var(--pad-x) 40px; }
 }
