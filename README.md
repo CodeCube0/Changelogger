@@ -1,2 +1,96 @@
 # Changelogger
+
 🪓 Il taglialegna delle release: abbatte il changelog di Claude Code una versione alla volta, così non ti perdi nemmeno una novità.
+
+Changelogger raccoglie il [changelog ufficiale di Claude Code](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md), lo rende leggibile e ti aiuta a portarlo in una chat con Claude, ChatGPT o Gemini con un clic.
+
+Il progetto contiene due strumenti:
+
+- **L'app web** (`app/`): sfogli tutte le versioni, cerchi tra le voci, vedi le statistiche e generi i prompt.
+- **Lo script per macOS** (`ultimo-changelog-claude-code.command`): copia l'ultima versione negli appunti con un doppio clic.
+
+## L'app web
+
+### Cosa fa
+
+- **Tutte le versioni, divise per mese.** A sinistra trovi l'elenco con la data di uscita; le versioni pubblicate oggi sono segnate.
+- **Voci divise per tipologia.** Ogni versione mostra le voci raggruppate in Aggiunte, Miglioramenti, Modifiche, Correzioni, Rimozioni e Altro. Puoi nascondere o mostrare ogni gruppo.
+- **Area di ogni voce.** Prefissi come `Windows:`, `[VSCode]` o `[Claude Tag]` diventano un'etichetta accanto alla voce.
+- **Ricerca in tutto il changelog.** Cerca in tutte le versioni ed evidenzia i risultati. Premi `/` per iniziare a cercare ed `Esc` per svuotare.
+- **Prompt pronti per Claude, ChatGPT e Gemini.** Per ogni versione l'app compila un prompt che puoi modificare, copiare o aprire direttamente nell'assistente scelto.
+- **Statistiche.** Un grafico per tipologia mostra quante voci escono per settimana, mese o anno.
+- **Link diretti.** Ogni versione ha il suo indirizzo (es. `#2.1.332`), e anche le statistiche (`#statistiche`).
+- **Tema chiaro e scuro** automatico, e layout pensato anche per il telefono.
+
+### Come si usa
+
+Apri `app/index.html` nel browser con un doppio clic. Non serve installare nulla né avviare un server.
+
+L'app ha bisogno di internet: a ogni apertura scarica il changelog da GitHub e le date di uscita dal registro npm. Il pulsante **↻ Aggiorna** ricarica i dati senza ricaricare la pagina.
+
+Se preferisci servirla da un server locale:
+
+```bash
+cd app
+python3 -m http.server 8765
+# poi apri http://localhost:8765
+```
+
+### I prompt
+
+Il pannello **Prompt** ha una scheda per assistente:
+
+| Assistente | Cosa succede con "Copia e apri" |
+|------------|---------------------------------|
+| Claude     | Copia il prompt e apre `claude.ai/new` con il testo già inserito, se è sotto i 6000 caratteri |
+| ChatGPT    | Copia il prompt e apre `chatgpt.com` con il testo già inserito, se è sotto i 6000 caratteri |
+| Gemini     | Copia il prompt e apre `gemini.google.com`: il testo va incollato, perché Gemini non accetta prompt nel link |
+
+Quando il prompt è troppo lungo per il link, viene comunque copiato: basta incollarlo nella chat. Su telefono i link possono aprire direttamente l'app dell'assistente, se è installata.
+
+Il testo dei prompt si modifica in `app/prompts.js`. Ogni assistente ha il suo modello e può usare questi segnaposto:
+
+| Segnaposto      | Diventa                                   |
+|-----------------|-------------------------------------------|
+| `{{version}}`   | il numero di versione, es. `2.1.332`      |
+| `{{date}}`      | la data di uscita, es. `24/11/2026`       |
+| `{{count}}`     | il numero di voci della versione          |
+| `{{changelog}}` | il testo completo della versione, in markdown |
+
+### Le statistiche
+
+Il pulsante **Statistiche** mostra un grafico a barre per ogni tipologia. Sopra ogni grafico leggi il conteggio del periodo in corso, quello del periodo precedente e il totale. Passando sopra una barra (o toccandola su telefono) vedi il dettaglio.
+
+Le voci sono contate in base alla data in cui la versione è stata pubblicata su npm. Le versioni senza data non vengono contate.
+
+## Lo script per macOS
+
+`ultimo-changelog-claude-code.command` scarica il changelog, prende l'ultima versione, controlla su npm se è uscita oggi e la copia negli appunti. Alla fine mostra una notifica e chiude da solo la finestra del Terminale dopo 10 secondi.
+
+Per usarlo fai doppio clic sul file nel Finder. La prima volta potrebbe servire renderlo eseguibile:
+
+```bash
+chmod +x ultimo-changelog-claude-code.command
+```
+
+## Struttura
+
+```
+app/
+  index.html    struttura della pagina
+  style.css     stile, temi chiaro e scuro, layout per telefono
+  app.js        caricamento dati, classificazione, viste, ricerca, prompt, grafici
+  prompts.js    modelli dei prompt per Claude, ChatGPT e Gemini
+ultimo-changelog-claude-code.command   script macOS per l'ultima versione
+```
+
+L'app è scritta in HTML, CSS e JavaScript senza librerie né passaggi di build.
+
+## Fonti dei dati
+
+- Changelog: `https://raw.githubusercontent.com/anthropics/claude-code/refs/heads/main/CHANGELOG.md`
+- Date di uscita: `https://registry.npmjs.org/@anthropic-ai/claude-code`
+
+## Licenza
+
+[MIT](LICENSE)
