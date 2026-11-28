@@ -11,6 +11,9 @@ const SRC = new URL('./app/', import.meta.url);
 const OUT = new URL('./dist/', import.meta.url);
 const read = (name) => readFile(new URL(name, SRC), 'utf8');
 
+// Il numero di versione sta solo in package.json.
+const { version } = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT);
 
@@ -52,7 +55,10 @@ const html = (await read('index.html')).replace(
 if (!html.includes('<script src="app.js"></script>') || html.includes('prompts.js')) {
   throw new Error('index.html: tag <script> non trovati, aggiorna build.mjs');
 }
-await writeFile(new URL('index.html', OUT), await minifyHtml(html, {
+const VERSION_TAG = '<span class="app-version" title="App version">dev</span>';
+if (!html.includes(VERSION_TAG)) throw new Error('index.html: etichetta della versione non trovata, aggiorna build.mjs');
+const versioned = html.replace(VERSION_TAG, VERSION_TAG.replace('>dev<', `>v${version}<`));
+await writeFile(new URL('index.html', OUT), await minifyHtml(versioned, {
   collapseWhitespace: true,
   removeComments: true,
   removeAttributeQuotes: true,
@@ -62,4 +68,4 @@ await writeFile(new URL('index.html', OUT), await minifyHtml(html, {
   minifyJS: true,
 }));
 
-console.log('dist/ generata: index.html, style.css, app.js');
+console.log(`dist/ generata (v${version}): index.html, style.css, app.js`);
