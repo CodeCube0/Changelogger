@@ -4,6 +4,8 @@
 
 Changelogger raccoglie il [changelog ufficiale di Claude Code](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md), lo rende leggibile e ti aiuta a portarlo in una chat con Claude, ChatGPT o Gemini con un clic.
 
+**Prova l'app: [codecube0.github.io/Changelogger](https://codecube0.github.io/Changelogger/)**
+
 Il progetto contiene due strumenti:
 
 - **L'app web** (`app/`): sfogli tutte le versioni, cerchi tra le voci, vedi le statistiche e generi i prompt.
@@ -25,7 +27,9 @@ Il progetto contiene due strumenti:
 
 ### Come si usa
 
-Apri `app/index.html` nel browser con un doppio clic. Non serve installare nulla né avviare un server.
+Il modo più semplice è aprire la versione pubblicata: [codecube0.github.io/Changelogger](https://codecube0.github.io/Changelogger/).
+
+In locale, apri `app/index.html` nel browser con un doppio clic. Non serve installare nulla né avviare un server.
 
 L'app ha bisogno di internet: a ogni apertura scarica il changelog da GitHub e le date di uscita dal registro npm. Il pulsante **↻ Refresh** ricarica i dati senza ricaricare la pagina.
 
@@ -107,7 +111,7 @@ npm version patch --no-git-tag-version   # 1.0.0 -> 1.0.1 (oppure minor / major)
 
 ### Pubblicazione su GitHub Pages
 
-Il workflow `.github/workflows/pages.yml` parte a ogni push su `main` (o a mano dalla scheda Actions): installa le dipendenze, esegue `npm run build` e pubblica `dist/` su GitHub Pages. Gli altri branch non vengono pubblicati.
+Il workflow `.github/workflows/pages.yml` parte a ogni push su `main` (o a mano dalla scheda Actions): installa le dipendenze, esegue `npm run build` e pubblica `dist/` su GitHub Pages, all'indirizzo [codecube0.github.io/Changelogger](https://codecube0.github.io/Changelogger/). Gli altri branch non vengono pubblicati.
 
 ## Fonti dei dati
 
