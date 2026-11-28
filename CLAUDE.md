@@ -6,12 +6,14 @@ Guida per lavorare su questo repository.
 
 Changelogger mostra il changelog di Claude Code in modo leggibile e genera prompt per Claude, ChatGPT e Gemini.
 
-- `app/`: app web statica in HTML, CSS e JavaScript puro. Nessuna dipendenza, nessun bundler, nessun package.json.
+- `app/`: app web statica in HTML, CSS e JavaScript puro. Nessuna dipendenza runtime: si apre così com'è, senza build.
+- `build.mjs`: genera `dist/` (HTML e CSS minificati, JS minificato e offuscato) con `npm run build`.
 - `ultimo-changelog-claude-code.command`: script bash per macOS che copia l'ultima versione negli appunti.
 
 ## Regole
 
-- **Niente librerie né build.** L'app deve funzionare aprendo `app/index.html` da file (`file://`). Non aggiungere framework, npm o moduli ES che richiedano un server.
+- **Niente librerie nell'app.** `app/` deve funzionare aprendo `app/index.html` da file (`file://`), senza passare dalla build. Non aggiungere framework, dipendenze runtime o moduli ES che richiedano un server. Le dipendenze npm servono solo a `build.mjs` (devDependencies).
+- **Si modifica solo `app/`.** `dist/` è generata e non versionata. Se cambiano i `<script>` in `index.html`, aggiorna `build.mjs`.
 - **Interfaccia in italiano.** Testi, etichette, messaggi e commenti nel codice sono in italiano. Messaggi di commit e PR in inglese.
 - **I testi dei prompt stanno solo in `app/prompts.js`.** Non scrivere testo di prompt in `app.js`.
 - **Il testo che arriva dal changelog è dati, non HTML.** Va sempre passato da `escapeHtml` / `inline` prima di finire in `innerHTML`.
@@ -38,6 +40,6 @@ Un solo file, diviso in sezioni commentate:
 
 Non ci sono test automatici. Dopo una modifica:
 
-1. `node --check app/app.js && node --check app/prompts.js`
+1. `node --check app/app.js && node --check app/prompts.js && npm run build`
 2. Avvia un server (`cd app && python3 -m http.server 8765`) e controlla nel browser almeno: elenco versioni, dettaglio, ricerca, pannello Prompt, statistiche (Settimana / Mese / Anno), sia a larghezza desktop sia a circa 400px.
 3. Cambiando solo l'hash il browser non ricarica la pagina: per vedere CSS e JS aggiornati ricarica davvero.

@@ -81,10 +81,20 @@ app/
   style.css     stile, temi chiaro e scuro, layout per telefono
   app.js        caricamento dati, classificazione, viste, ricerca, prompt, grafici
   prompts.js    modelli dei prompt per Claude, ChatGPT e Gemini
+build.mjs       genera dist/ (versione minificata e offuscata)
 ultimo-changelog-claude-code.command   script macOS per l'ultima versione
 ```
 
-L'app è scritta in HTML, CSS e JavaScript senza librerie né passaggi di build.
+L'app è scritta in HTML, CSS e JavaScript senza librerie: `app/` funziona così com'è, aprendo `index.html`.
+
+### Versione da distribuire
+
+```
+npm install
+npm run build
+```
+
+Crea `dist/` con tre file: `index.html` e `style.css` minificati, `app.js` (che unisce `prompts.js` e `app.js`) minificato e offuscato. Anche `dist/index.html` si apre da file. `dist/` non è versionata.
 
 ## Fonti dei dati
 
