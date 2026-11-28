@@ -36,7 +36,8 @@ const PROMPTS = [
     template: DEFAULT_TEMPLATE,
     openUrl: (p) => p.length <= MAX_URL_PROMPT
       ? `https://chatgpt.com/?q=${encodeURIComponent(p)}`
-      : 'https://chatgpt.com/',
+      // Su iOS la home apre l'app solo con `#native` (vedi apple-app-site-association).
+      : 'https://chatgpt.com/#native',
   },
   {
     id: 'gemini',
