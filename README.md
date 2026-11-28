@@ -14,19 +14,20 @@ Il progetto contiene due strumenti:
 ### Cosa fa
 
 - **Tutte le versioni, divise per mese.** A sinistra trovi l'elenco con la data di uscita; le versioni pubblicate oggi sono segnate.
-- **Voci divise per tipologia.** Ogni versione mostra le voci raggruppate in Aggiunte, Miglioramenti, Modifiche, Correzioni, Rimozioni e Altro. Puoi nascondere o mostrare ogni gruppo.
+- **Voci divise per tipologia.** Ogni versione mostra le voci raggruppate in Added, Improved, Changed, Fixed, Removed e Other. Puoi nascondere o mostrare ogni gruppo.
 - **Area di ogni voce.** Prefissi come `Windows:`, `[VSCode]` o `[Claude Tag]` diventano un'etichetta accanto alla voce.
 - **Ricerca in tutto il changelog.** Cerca in tutte le versioni ed evidenzia i risultati. Premi `/` per iniziare a cercare ed `Esc` per svuotare.
-- **Prompt pronti per Claude, ChatGPT e Gemini.** Per ogni versione l'app compila un prompt che puoi modificare, copiare o aprire direttamente nell'assistente scelto.
-- **Statistiche.** Un grafico per tipologia mostra quante voci escono per settimana, mese o anno.
-- **Link diretti.** Ogni versione ha il suo indirizzo (es. `#2.1.332`), e anche le statistiche (`#statistiche`).
+- **Prompt pronti per Claude, ChatGPT e Gemini.** Per ogni versione l'app compila un prompt che chiede all'assistente di raccontare le novità in modo discorsivo, sempre in inglese. Puoi modificarlo, copiarlo o aprirlo direttamente nell'assistente scelto.
+- **Statistiche** (pulsante **Stats**). Un grafico per tipologia mostra quante voci escono per settimana, mese o anno.
+- **Link diretti.** Ogni versione ha il suo indirizzo (es. `#2.1.332`), e anche le statistiche (`#stats`; il vecchio `#statistiche` funziona ancora).
+- **Interfaccia in inglese.**
 - **Tema chiaro e scuro** automatico, e layout pensato anche per il telefono.
 
 ### Come si usa
 
 Apri `app/index.html` nel browser con un doppio clic. Non serve installare nulla né avviare un server.
 
-L'app ha bisogno di internet: a ogni apertura scarica il changelog da GitHub e le date di uscita dal registro npm. Il pulsante **↻ Aggiorna** ricarica i dati senza ricaricare la pagina.
+L'app ha bisogno di internet: a ogni apertura scarica il changelog da GitHub e le date di uscita dal registro npm. Il pulsante **↻ Refresh** ricarica i dati senza ricaricare la pagina.
 
 Se preferisci servirla da un server locale:
 
@@ -40,7 +41,7 @@ python3 -m http.server 8765
 
 Il pannello **Prompt** ha una scheda per assistente:
 
-| Assistente | Cosa succede con "Copia e apri" |
+| Assistente | Cosa succede con "Copy and open" |
 |------------|---------------------------------|
 | Claude     | Copia il prompt e apre `claude.ai/new` con il testo già inserito, se è sotto i 6000 caratteri |
 | ChatGPT    | Copia il prompt e apre `chatgpt.com` con il testo già inserito, se è sotto i 6000 caratteri |
@@ -59,7 +60,7 @@ Il testo dei prompt si modifica in `app/prompts.js`. Ogni assistente ha il suo m
 
 ### Le statistiche
 
-Il pulsante **Statistiche** mostra un grafico a barre per ogni tipologia. Sopra ogni grafico leggi il conteggio del periodo in corso, quello del periodo precedente e il totale. Passando sopra una barra (o toccandola su telefono) vedi il dettaglio.
+Il pulsante **Stats** mostra un grafico a barre per ogni tipologia. Sopra ogni grafico leggi il conteggio del periodo in corso, quello del periodo precedente e il totale. Passando sopra una barra (o toccandola su telefono) vedi il dettaglio.
 
 Le voci sono contate in base alla data in cui la versione è stata pubblicata su npm. Le versioni senza data non vengono contate.
 

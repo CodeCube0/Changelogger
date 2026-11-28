@@ -14,7 +14,8 @@ Changelogger mostra il changelog di Claude Code in modo leggibile e genera promp
 
 - **Niente librerie nell'app.** `app/` deve funzionare aprendo `app/index.html` da file (`file://`), senza passare dalla build. Non aggiungere framework, dipendenze runtime o moduli ES che richiedano un server. Le dipendenze npm servono solo a `build.mjs` (devDependencies).
 - **Si modifica solo `app/`.** `dist/` è generata e non versionata. Se cambiano i `<script>` in `index.html`, aggiorna `build.mjs`.
-- **Interfaccia in italiano.** Testi, etichette, messaggi e commenti nel codice sono in italiano. Messaggi di commit e PR in inglese.
+- **Interfaccia in inglese.** Testi, etichette, messaggi, `aria-label` e date (`LOCALE = 'en-US'`) sono in inglese. Commenti nel codice e documentazione (README, CLAUDE.md) restano in italiano. Messaggi di commit e PR in inglese.
+- **Le risposte degli assistenti sono in inglese:** il prompt chiede un racconto discorsivo delle modifiche, sempre in inglese.
 - **I testi dei prompt stanno solo in `app/prompts.js`.** Non scrivere testo di prompt in `app.js`.
 - **Il testo che arriva dal changelog è dati, non HTML.** Va sempre passato da `escapeHtml` / `inline` prima di finire in `innerHTML`.
 
@@ -26,7 +27,7 @@ Un solo file, diviso in sezioni commentate:
 - **Dati**: `loadData` scarica in parallelo il changelog da GitHub e i metadati npm (campo `time` = data di uscita per versione). Se npm fallisce, l'app funziona senza date. Entrambe le fonti rispondono con `Access-Control-Allow-Origin: *`.
 - **Stato**: un unico oggetto `state` (versioni, versione corrente, ricerca, filtri, vista `version` | `stats`, periodo dei grafici).
 - **Viste**: `renderMain` sceglie tra ricerca (`renderSearch`), statistiche (`renderStats`) e dettaglio versione (`renderVersion`). Ogni render ricostruisce l'HTML della sezione: non ci sono aggiornamenti parziali del DOM.
-- **Routing**: l'hash dell'URL è la versione (`#2.1.332`) oppure `#statistiche`; `route()` lo interpreta, `select()` e `showStats()` fanno `pushState`.
+- **Routing**: l'hash dell'URL è la versione (`#2.1.332`) oppure `#stats` (accettato anche il vecchio `#statistiche`); `route()` lo interpreta, `select()` e `showStats()` fanno `pushState`.
 - **Prompt**: `buildPrompt` sostituisce i segnaposto `{{…}}`; "Copia e apri" è un vero `<a target="_blank">` il cui `href` viene da `openUrl` in `prompts.js`. Deve restare un link (non `window.open` dopo un `await`): su mobile serve per aprire l'app installata e per non essere bloccato come popup.
 - **Grafici**: SVG disegnati a mano in `barChart`, alla larghezza reale della card (misurata dopo il render), così il testo non si deforma. Periodi in ora locale, settimane da lunedì. Su schermi stretti si mostrano meno periodi (`PERIODS[*].compact`).
 
@@ -42,5 +43,5 @@ Un solo file, diviso in sezioni commentate:
 Non ci sono test automatici. Dopo una modifica:
 
 1. `node --check app/app.js && node --check app/prompts.js && npm run build`
-2. Avvia un server (`cd app && python3 -m http.server 8765`) e controlla nel browser almeno: elenco versioni, dettaglio, ricerca, pannello Prompt, statistiche (Settimana / Mese / Anno), sia a larghezza desktop sia a circa 400px.
+2. Avvia un server (`cd app && python3 -m http.server 8765`) e controlla nel browser almeno: elenco versioni, dettaglio, ricerca, pannello Prompt, statistiche (Week / Month / Year), sia a larghezza desktop sia a circa 400px.
 3. Cambiando solo l'hash il browser non ricarica la pagina: per vedere CSS e JS aggiornati ricarica davvero.

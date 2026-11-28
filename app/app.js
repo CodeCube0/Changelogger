@@ -5,12 +5,12 @@ const NPM_URL = 'https://registry.npmjs.org/@anthropic-ai/claude-code';
 
 // Ordine e nomi delle categorie mostrate.
 const TYPES = [
-  { id: 'added',    label: 'Aggiunte' },
-  { id: 'improved', label: 'Miglioramenti' },
-  { id: 'changed',  label: 'Modifiche' },
-  { id: 'fixed',    label: 'Correzioni' },
-  { id: 'removed',  label: 'Rimozioni' },
-  { id: 'other',    label: 'Altro' },
+  { id: 'added',    label: 'Added' },
+  { id: 'improved', label: 'Improved' },
+  { id: 'changed',  label: 'Changed' },
+  { id: 'fixed',    label: 'Fixed' },
+  { id: 'removed',  label: 'Removed' },
+  { id: 'other',    label: 'Other' },
 ];
 
 // Prima parola della voce -> categoria.
@@ -36,7 +36,9 @@ const state = {
   period: 'month',       // 'week' | 'month' | 'year'
 };
 
-const STATS_HASH = 'statistiche';
+const STATS_HASH = 'stats';
+// Vecchio hash in italiano, ancora accettato per i link salvati.
+const OLD_STATS_HASH = 'statistiche';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -106,9 +108,11 @@ function okText(r) {
 
 // ---------- Formattazione ----------
 
-const dateFmt = new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const dateLong = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const monthFmt = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
+// Lingua dell'interfaccia per date e mesi.
+const LOCALE = 'en-US';
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateLong = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
 
 const isToday = (d) => d && d.toDateString() === new Date().toDateString();
 
@@ -155,26 +159,26 @@ function renderList() {
     : state.versions;
 
   els.railCount.textContent = q
-    ? `${visible.length} versioni con risultati`
-    : `${state.versions.length} versioni`;
+    ? `${visible.length} ${visible.length === 1 ? 'version' : 'versions'} with results`
+    : `${state.versions.length} versions`;
 
   let html = '';
   let lastMonth = null;
   let n = 0;
   for (const v of visible) {
-    const month = v.date ? monthFmt.format(v.date) : 'Data sconosciuta';
+    const month = v.date ? monthFmt.format(v.date) : 'Unknown date';
     if (month !== lastMonth) {
       html += `<div class="month" style="--i:${n++}">${month}</div>`;
       lastMonth = month;
     }
     const meta = isToday(v.date)
-      ? '<span class="v-new">oggi</span>'
-      : v.date ? v.date.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
+      ? '<span class="v-new">today</span>'
+      : v.date ? v.date.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' }) : '';
     html += `<button class="v-item" type="button" data-v="${escapeHtml(v.version)}" style="--i:${n++}"
       aria-current="${state.view === 'version' && v === state.current}"><span class="v-num">${escapeHtml(v.version)}</span>
       <span class="v-meta">${meta}</span></button>`;
   }
-  els.list.innerHTML = html || '<p class="status">Nessuna versione.</p>';
+  els.list.innerHTML = html || '<p class="status">No versions.</p>';
 
   // L'elenco entra animato solo quando cambia (caricamento o ricerca),
   // non a ogni selezione di versione.
@@ -193,8 +197,8 @@ function renderVersion(v) {
   v.entries.forEach((e) => counts[e.type]++);
 
   const kicker = [
-    v.date ? `Rilasciata il ${dateLong.format(v.date)}` : 'Data di rilascio non disponibile',
-    `${v.entries.length} voci`,
+    v.date ? `Released ${dateLong.format(v.date)}` : 'Release date not available',
+    `${v.entries.length} ${v.entries.length === 1 ? 'entry' : 'entries'}`,
   ].map((s) => `<span>${s}</span>`).join('');
 
   const chips = TYPES.filter((t) => counts[t.id]).map((t, i) =>
@@ -216,12 +220,12 @@ function renderVersion(v) {
   els.main.innerHTML = `
     <header class="release-head${enter}">
       <div class="release-kicker">
-        ${isToday(v.date) ? '<span class="badge-today">Uscita oggi</span>' : ''}${kicker}
+        ${isToday(v.date) ? '<span class="badge-today">Out today</span>' : ''}${kicker}
       </div>
-      <h2 class="release-title">${escapeHtml(v.version)}${v === state.versions[0] ? '<small>ultima</small>' : ''}</h2>
+      <h2 class="release-title">${escapeHtml(v.version)}${v === state.versions[0] ? '<small>latest</small>' : ''}</h2>
       <div class="filters">${chips}</div>
     </header>
-    ${sections || '<p class="status">Nessuna voce con i filtri attivi.</p>'}`;
+    ${sections || '<p class="status">No entries match the active filters.</p>'}`;
 }
 let lastHeadVersion = null;
 
@@ -245,17 +249,17 @@ function renderSearch() {
 
   els.main.innerHTML = `
     <h2 class="results-head">«${escapeHtml(state.query)}»</h2>
-    <p class="results-sub">${total} voci trovate</p>
-    ${groups || '<p class="status">Nessun risultato.</p>'}`;
+    <p class="results-sub">${total} ${total === 1 ? 'entry' : 'entries'} found</p>
+    ${groups || '<p class="status">No results.</p>'}`;
 }
 
 // ---------- Render: statistiche ----------
 
 const PERIODS = {
   // span: quanti periodi mostrare; compact: su schermi stretti, per barre leggibili
-  week:  { label: 'Settimana', current: 'questa settimana', span: 52, compact: 26, unit: 'settimane' },
-  month: { label: 'Mese',      current: 'questo mese',      span: 24, compact: 12, unit: 'mesi' },
-  year:  { label: 'Anno',      current: "quest'anno",       span: Infinity, compact: Infinity },
+  week:  { label: 'Week',  current: 'this week',  span: 52, compact: 26, unit: 'weeks' },
+  month: { label: 'Month', current: 'this month', span: 24, compact: 12, unit: 'months' },
+  year:  { label: 'Year',  current: 'this year',  span: Infinity, compact: Infinity },
 };
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -277,14 +281,14 @@ function nextPeriod(d, period) {
 
 const periodKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
-const shortMonth = new Intl.DateTimeFormat('it-IT', { month: 'short' });
+const shortMonth = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
 function periodLabel(d, period, long = false) {
   if (period === 'year') return String(d.getFullYear());
   if (period === 'month') {
     return long ? monthFmt.format(d) : `${shortMonth.format(d)} ${String(d.getFullYear()).slice(2)}`;
   }
-  const label = d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
-  return long ? `settimana dal ${label} ${d.getFullYear()}` : label;
+  const label = d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+  return long ? `week of ${label}, ${d.getFullYear()}` : label;
 }
 
 // Conteggio voci per tipologia e per periodo, dalla prima uscita datata a oggi.
@@ -344,7 +348,7 @@ function barChart(values, starts, period, typeLabel, width) {
   }).join('');
 
   return `<svg class="chart-svg" viewBox="0 0 ${width} ${H}" width="${width}" height="${H}" role="img"
-    aria-label="${escapeHtml(`${typeLabel} per ${PERIODS[period].label.toLowerCase()}: ${values.join(', ')}`)}">
+    aria-label="${escapeHtml(`${typeLabel} by ${PERIODS[period].label.toLowerCase()}: ${values.join(', ')}`)}">
     <g class="grid">${grid}</g>${bars}${xLabels}</svg>`;
 }
 
@@ -359,7 +363,7 @@ function renderStats({ animate = true } = {}) {
 
   let body;
   if (!stats) {
-    body = '<p class="status">Date di rilascio non disponibili: impossibile costruire i grafici.</p>';
+    body = '<p class="status">Release dates not available: charts cannot be built.</p>';
   } else {
     const n = stats.starts.length;
     body = `<div class="chart-grid${animate ? '' : ' still'}">${TYPES.map((t, i) => {
@@ -368,19 +372,19 @@ function renderStats({ animate = true } = {}) {
       return `<section class="chart-card t-${t.id}" style="--d:${i * 60}ms">
         <h3>${t.label}</h3>
         <p class="chart-kpi"><strong>${values[n - 1]}</strong> ${PERIODS[period].current}
-          · ${values[n - 2] ?? 0} nel periodo precedente · ${total} in tutto il grafico</p>
+          · ${values[n - 2] ?? 0} in the previous period · ${total} across the chart</p>
         <div class="chart-plot" data-chart="${t.id}"></div>
       </section>`;
     }).join('')}</div>
-    <p class="stats-note">Le voci sono contate in base alla data di pubblicazione della versione su npm.
-      ${stats.undated ? `${stats.undated} versioni senza data non sono incluse.` : ''}
-      ${span !== Infinity ? `Ultimi ${span} ${PERIODS[period].unit}.` : ''}</p>`;
+    <p class="stats-note">Entries are counted by the date each version was published on npm.
+      ${stats.undated ? `${stats.undated} undated versions are not included.` : ''}
+      ${span !== Infinity ? `Last ${span} ${PERIODS[period].unit}.` : ''}</p>`;
   }
 
   els.main.innerHTML = `
     <header class="stats-head">
-      <div><h2>Statistiche</h2><p>Quante voci per tipologia escono nel tempo.</p></div>
-      <div class="segmented" role="group" aria-label="Raggruppa per">${toggle}</div>
+      <div><h2>Stats</h2><p>How many entries of each type ship over time.</p></div>
+      <div class="segmented" role="group" aria-label="Group by">${toggle}</div>
     </header>${body}`;
 
   // Disegna ogni SVG alla larghezza reale della sua card, così il testo non si deforma.
@@ -392,7 +396,7 @@ function renderStats({ animate = true } = {}) {
 
 function renderMain() {
   els.tip.hidden = true;
-  els.statsLink.textContent = state.view === 'stats' ? 'Changelog' : 'Statistiche';
+  els.statsLink.textContent = state.view === 'stats' ? 'Changelog' : 'Stats';
   if (state.query) {
     renderSearch();
     els.panel.hidden = true;
@@ -411,7 +415,7 @@ function renderMain() {
 function buildPrompt(def, v) {
   const values = {
     version: v.version,
-    date: v.date ? dateFmt.format(v.date) : 'data sconosciuta',
+    date: v.date ? dateFmt.format(v.date) : 'unknown date',
     count: String(v.entries.length),
     changelog: v.raw,
   };
@@ -425,7 +429,7 @@ function renderPrompt() {
   ).join('');
   els.text.value = buildPrompt(def, state.current);
   replay(els.text, 'swap');
-  els.open.textContent = `Copia e apri ${def.name}`;
+  els.open.textContent = `Copy and open ${def.name}`;
   els.hint.textContent = '';
   updateOpenLink();
 }
@@ -441,7 +445,7 @@ function updateOpenLink() {
 function copyPrompt() {
   return navigator.clipboard.writeText(els.text.value)
     .then(() => {
-      toast('Prompt copiato negli appunti');
+      toast('Prompt copied to clipboard');
       replay(els.copy, 'done');
       setTimeout(() => els.copy.classList.remove('done'), 900);
     });
@@ -484,7 +488,7 @@ function showStats({ push = true } = {}) {
 // Mostra la vista indicata dall'hash dell'URL.
 function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
-  if (hash === STATS_HASH) showStats({ push: false });
+  if (hash === STATS_HASH || hash === OLD_STATS_HASH) showStats({ push: false });
   else select(hash, { push: false });
 }
 
@@ -496,6 +500,9 @@ els.list.addEventListener('click', (e) => {
 });
 
 els.main.addEventListener('click', (e) => {
+  // "Retry" dopo un errore di caricamento (niente onclick inline: nel build
+  // offuscato init non è una funzione globale).
+  if (e.target.closest('[data-retry]')) { init(); return; }
   const period = e.target.closest('[data-period]');
   if (period) {
     state.period = period.dataset.period;
@@ -530,15 +537,15 @@ els.tabs.addEventListener('click', (e) => {
   renderPrompt();
 });
 
-els.copy.addEventListener('click', () => copyPrompt().catch(() => toast('Copia non riuscita')));
+els.copy.addEventListener('click', () => copyPrompt().catch(() => toast('Copy failed')));
 els.text.addEventListener('input', updateOpenLink);
 // La copia parte subito, nello stesso tocco; la navigazione del link procede da sola.
 els.open.addEventListener('click', () => {
   const name = PROMPTS.find((p) => p.id === state.promptId).name;
-  copyPrompt().catch(() => toast('Copia non riuscita'));
+  copyPrompt().catch(() => toast('Copy failed'));
   els.hint.textContent = els.open.href.includes('?q=')
-    ? `Prompt inviato a ${name}. Se non compare, incollalo.`
-    : `Incolla il prompt in ${name}.`;
+    ? `Prompt sent to ${name}. If it doesn't show up, paste it.`
+    : `Paste the prompt into ${name}.`;
 });
 els.refresh.addEventListener('click', init);
 
@@ -584,18 +591,18 @@ document.addEventListener('keydown', (e) => {
 // ---------- Avvio ----------
 
 async function init() {
-  els.main.innerHTML = '<div class="status loading">Carico i changelog</div>';
+  els.main.innerHTML = '<div class="status loading">Loading changelogs</div>';
   els.panel.hidden = true;
   try {
     const { versions, datesOk } = await loadData();
-    if (!versions.length) throw new Error('nessuna versione trovata');
+    if (!versions.length) throw new Error('no versions found');
     state.versions = versions;
     state.byVersion = new Map(versions.map((v) => [v.version, v]));
     route();
-    if (!datesOk) toast('Date di rilascio non disponibili (npm non raggiungibile)');
+    if (!datesOk) toast('Release dates not available (npm unreachable)');
   } catch (err) {
-    els.main.innerHTML = `<div class="status error">Impossibile caricare il changelog: ${escapeHtml(err.message)}.
-      <br><button class="btn" type="button" onclick="init()">Riprova</button></div>`;
+    els.main.innerHTML = `<div class="status error">Could not load the changelog: ${escapeHtml(err.message)}.
+      <br><button class="btn" type="button" data-retry>Retry</button></div>`;
   }
 }
 

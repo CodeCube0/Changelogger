@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,22 +15,22 @@
       <span class="brand-mark" aria-hidden="true">¶</span>
       <div>
         <h1>Changelogger</h1>
-        <p class="brand-sub">Il registro delle versioni di Claude Code</p>
+        <p class="brand-sub">The Claude Code release log</p>
       </div>
     </div>
     <div class="masthead-tools">
       <label class="search">
-        <span class="visually-hidden">Cerca nei changelog</span>
-        <input id="search" type="search" placeholder="Cerca in tutte le versioni…" autocomplete="off">
+        <span class="visually-hidden">Search the changelogs</span>
+        <input id="search" type="search" placeholder="Search all versions…" autocomplete="off">
         <kbd>/</kbd>
       </label>
-      <button id="stats-link" class="btn-ghost" type="button">Statistiche</button>
-      <button id="refresh" class="btn-ghost" type="button" title="Ricarica i dati" aria-label="Aggiorna">↻<span class="btn-label"> Aggiorna</span></button>
+      <button id="stats-link" class="btn-ghost" type="button">Stats</button>
+      <button id="refresh" class="btn-ghost" type="button" title="Reload data" aria-label="Refresh">↻<span class="btn-label"> Refresh</span></button>
     </div>
   </header>
 
   <div class="layout">
-    <nav class="rail" aria-label="Versioni">
+    <nav class="rail" aria-label="Versions">
       <div class="rail-head">
         <span id="rail-count">—</span>
       </div>
@@ -38,16 +38,16 @@
     </nav>
 
     <main id="main" class="main" tabindex="-1">
-      <div class="status loading">Carico i changelog</div>
+      <div class="status loading">Loading changelogs</div>
     </main>
 
-    <aside id="prompt-panel" class="prompt-panel" aria-label="Generatore di prompt" hidden>
+    <aside id="prompt-panel" class="prompt-panel" aria-label="Prompt generator" hidden>
       <h2 class="panel-title">Prompt</h2>
       <div id="prompt-tabs" class="prompt-tabs" role="tablist"></div>
-      <textarea id="prompt-text" class="prompt-text" spellcheck="false" aria-label="Testo del prompt"></textarea>
+      <textarea id="prompt-text" class="prompt-text" spellcheck="false" aria-label="Prompt text"></textarea>
       <div class="prompt-actions">
-        <button id="prompt-copy" class="btn" type="button">Copia</button>
-        <a id="prompt-open" class="btn btn-accent" href="#" target="_blank" rel="noopener">Copia e apri</a>
+        <button id="prompt-copy" class="btn" type="button">Copy</button>
+        <a id="prompt-open" class="btn btn-accent" href="#" target="_blank" rel="noopener">Copy and open</a>
       </div>
       <p id="prompt-hint" class="prompt-hint"></p>
     </aside>
