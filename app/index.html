@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changelogger · Claude Code</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">¶</span>
+      <div>
+        <h1>Changelogger</h1>
+        <p class="brand-sub">Il registro delle versioni di Claude Code</p>
+      </div>
+    </div>
+    <div class="masthead-tools">
+      <label class="search">
+        <span class="visually-hidden">Cerca nei changelog</span>
+        <input id="search" type="search" placeholder="Cerca in tutte le versioni…" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <button id="stats-link" class="btn-ghost" type="button">Statistiche</button>
+      <button id="refresh" class="btn-ghost" type="button" title="Ricarica i dati" aria-label="Aggiorna">↻<span class="btn-label"> Aggiorna</span></button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="rail" aria-label="Versioni">
+      <div class="rail-head">
+        <span id="rail-count">—</span>
+      </div>
+      <div id="version-list" class="version-list"></div>
+    </nav>
+
+    <main id="main" class="main" tabindex="-1">
+      <div class="status">Carico i changelog…</div>
+    </main>
+
+    <aside id="prompt-panel" class="prompt-panel" aria-label="Generatore di prompt" hidden>
+      <h2 class="panel-title">Prompt</h2>
+      <div id="prompt-tabs" class="prompt-tabs" role="tablist"></div>
+      <textarea id="prompt-text" class="prompt-text" spellcheck="false" aria-label="Testo del prompt"></textarea>
+      <div class="prompt-actions">
+        <button id="prompt-copy" class="btn" type="button">Copia</button>
+        <a id="prompt-open" class="btn btn-accent" href="#" target="_blank" rel="noopener">Copia e apri</a>
+      </div>
+      <p id="prompt-hint" class="prompt-hint"></p>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="chart-tip" class="chart-tip" hidden></div>
+
+  <script src="prompts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
