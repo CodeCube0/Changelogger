@@ -9,8 +9,12 @@
 // Se il servizio non accetta il testo nell'URL, si apre la pagina e il prompt
 // resta negli appunti da incollare.
 
-// TODO: testo definitivo dei prompt da decidere.
-const DEFAULT_TEMPLATE = `Ecco il changelog di Claude Code versione {{version}}, uscita il {{date}} ({{count}} voci).
+// Chiede all'assistente di raccontare le novità in modo discorsivo, in inglese.
+const DEFAULT_TEMPLATE = `Below is the changelog for Claude Code version {{version}}, released on {{date}} ({{count}} entries).
+
+Explain what changed in this release in a conversational, flowing style, as if you were telling a colleague about it. Write in prose paragraphs, not bullet lists. Start with the most important or most interesting changes, group related changes together, and say briefly why they matter to someone who uses Claude Code day to day. Mention the minor fixes only in summary. Do not invent anything that is not in the changelog.
+
+Always answer in English.
 
 {{changelog}}`;
 
