@@ -1,3 +1,5 @@
 node_modules/
 dist/
 .DS_Store
+POST_BRIEF.md
+.idea/
