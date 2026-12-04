@@ -25,15 +25,33 @@ const TYPE_BY_VERB = {
   removed: 'removed', deprecated: 'removed', dropped: 'removed',
 };
 
+// Nomi diversi per lo stesso componente nel changelog -> nome unico.
+const AREA_ALIASES = {
+  'VS Code': 'VSCode', 'VSCode Extension': 'VSCode',
+  'Claude Code Web': 'Claude Code on the web',
+  'Self-hosted runners': 'Self-hosted runner',
+  'Vertex': 'Vertex AI', 'OTEL': 'OpenTelemetry', 'WSL2': 'WSL', 'Bash tool': 'Bash',
+};
+// Chiave e nome del gruppo per le voci senza componente.
+const GENERAL = '';
+const GENERAL_LABEL = 'General';
+const areaKey = (e) => e.area ?? GENERAL;
+const areaLabel = (key) => key || GENERAL_LABEL;
+// Nelle statistiche per componente, un grafico solo per chi ha almeno tante voci.
+const MIN_AREA_ENTRIES = 10;
+const OTHER_AREAS_LABEL = 'Other components';
+
 const state = {
   versions: [],          // [{ version, date, raw, entries: [{ text, type, area }] }]
   byVersion: new Map(),
   current: null,
   query: '',
   hiddenTypes: new Set(),
+  hiddenAreas: new Set(),  // componenti nascosti (GENERAL = voci senza componente)
   promptId: PROMPTS[0].id,
   view: 'version',       // 'version' | 'stats'
   period: 'month',       // 'week' | 'month' | 'year'
+  statsBy: 'type',       // 'type' | 'area'
 };
 
 const STATS_HASH = 'stats';
@@ -64,6 +82,7 @@ function classify(line) {
     [, area, text] = colon;
   }
 
+  if (area) area = AREA_ALIASES[area] || area;
   const verb = text.match(/^[A-Za-z]+/)?.[0].toLowerCase();
   return { text: line, body: text, area, type: TYPE_BY_VERB[verb] || 'other' };
 }
@@ -194,7 +213,13 @@ let lastListKey = null;
 
 function renderVersion(v) {
   const counts = Object.fromEntries(TYPES.map((t) => [t.id, 0]));
-  v.entries.forEach((e) => counts[e.type]++);
+  const areaCounts = new Map();
+  for (const e of v.entries) {
+    counts[e.type]++;
+    areaCounts.set(areaKey(e), (areaCounts.get(areaKey(e)) || 0) + 1);
+  }
+  // Una voce si vede se sono attivi sia la sua tipologia sia il suo componente.
+  const visible = v.entries.filter((e) => !state.hiddenTypes.has(e.type) && !state.hiddenAreas.has(areaKey(e)));
 
   const kicker = [
     v.date ? `Released ${dateLong.format(v.date)}` : 'Release date not available',
@@ -206,12 +231,23 @@ function renderVersion(v) {
       aria-pressed="${!state.hiddenTypes.has(t.id)}">${t.label} <b>${counts[t.id]}</b></button>`
   ).join('');
 
+  // Componenti per numero di voci; "General" (senza componente) in fondo.
+  // Mostrati solo se la versione ha almeno una voce con componente.
+  const areas = [...areaCounts.keys()]
+    .sort((a, b) => (a === GENERAL) - (b === GENERAL) || areaCounts.get(b) - areaCounts.get(a) || a.localeCompare(b));
+  const areaChips = areas.length > 1 || !areaCounts.has(GENERAL)
+    ? areas.map((a, i) =>
+      `<button class="chip chip-area" type="button" data-area="${escapeHtml(a)}" style="--i:${chips.length ? i + TYPES.length : i}"
+        aria-pressed="${!state.hiddenAreas.has(a)}">${escapeHtml(areaLabel(a))} <b>${areaCounts.get(a)}</b></button>`).join('')
+    : '';
+
   const sections = TYPES
-    .filter((t) => counts[t.id] && !state.hiddenTypes.has(t.id))
-    .map((t, i) => `
+    .map((t) => ({ t, list: visible.filter((e) => e.type === t.id) }))
+    .filter(({ list }) => list.length)
+    .map(({ t, list }, i) => `
       <section class="section t-${t.id}" style="--d:${i * 60}ms">
-        <h3>${t.label} <span>${counts[t.id]}</span></h3>
-        <ul class="entries">${v.entries.filter((e) => e.type === t.id).map((e, j) => entryHtml(e, '', j)).join('')}</ul>
+        <h3>${t.label} <span>${list.length}</span></h3>
+        <ul class="entries">${list.map((e, j) => entryHtml(e, '', j)).join('')}</ul>
       </section>`).join('');
 
   // L'intestazione si anima solo cambiando versione, non attivando i filtri.
@@ -224,6 +260,7 @@ function renderVersion(v) {
       </div>
       <h2 class="release-title">${escapeHtml(v.version)}${v === state.versions[0] ? '<small>latest</small>' : ''}</h2>
       <div class="filters">${chips}</div>
+      ${areaChips ? `<div class="filters filters-area" aria-label="Components">${areaChips}</div>` : ''}
     </header>
     ${sections || '<p class="status">No entries match the active filters.</p>'}`;
 }
@@ -291,8 +328,23 @@ function periodLabel(d, period, long = false) {
   return long ? `week of ${label}, ${d.getFullYear()}` : label;
 }
 
-// Conteggio voci per tipologia e per periodo, dalla prima uscita datata a oggi.
-function computeStats(period, span) {
+// Gruppi dei grafici: le tipologie, oppure i componenti con abbastanza voci
+// (per volume, "General" compreso), più uno per tutti gli altri componenti.
+function statGroups(by, dated) {
+  if (by === 'type') return TYPES.map((t) => ({ label: t.label, cls: `t-${t.id}`, unit: t.label.toLowerCase(), of: (e) => e.type === t.id }));
+  const totals = new Map();
+  for (const v of dated) for (const e of v.entries) totals.set(areaKey(e), (totals.get(areaKey(e)) || 0) + 1);
+  const big = [...totals].filter(([, n]) => n >= MIN_AREA_ENTRIES).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const bigSet = new Set(big);
+  const groups = big.map((k) => ({ label: areaLabel(k), unit: `${areaLabel(k)} entries`, cls: 'g-area', of: (e) => areaKey(e) === k }));
+  if (totals.size > big.length) {
+    groups.push({ label: OTHER_AREAS_LABEL, unit: 'entries in other components', cls: 'g-area', of: (e) => !bigSet.has(areaKey(e)) });
+  }
+  return groups;
+}
+
+// Conteggio voci per gruppo e per periodo, dalla prima uscita datata a oggi.
+function computeStats(period, span, by) {
   const dated = state.versions.filter((v) => v.date);
   if (!dated.length) return null;
 
@@ -302,13 +354,14 @@ function computeStats(period, span) {
   starts = starts.slice(-span);
 
   const index = new Map(starts.map((d, i) => [periodKey(d), i]));
-  const counts = Object.fromEntries(TYPES.map((t) => [t.id, new Array(starts.length).fill(0)]));
+  const groups = statGroups(by, dated);
+  for (const g of groups) g.values = new Array(starts.length).fill(0);
   for (const v of dated) {
     const i = index.get(periodKey(periodStart(v.date, period)));
     if (i === undefined) continue;
-    for (const e of v.entries) counts[e.type][i]++;
+    for (const e of v.entries) for (const g of groups) if (g.of(e)) g.values[i]++;
   }
-  return { starts, counts, undated: state.versions.length - dated.length };
+  return { starts, groups, undated: state.versions.length - dated.length };
 }
 
 // Arrotonda il massimo dell'asse a un valore leggibile.
@@ -318,7 +371,8 @@ function niceMax(n) {
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= n);
 }
 
-function barChart(values, starts, period, typeLabel, width) {
+// `unit` è ciò che si conta, nel tooltip (es. "fixed", "VSCode entries").
+function barChart(values, starts, period, typeLabel, unit, width) {
   const H = width < 400 ? 150 : 180, padL = 34, padB = 22, padT = 8;
   const plotW = Math.max(width - padL, 50), plotH = H - padB - padT;
   const max = niceMax(Math.max(...values));
@@ -342,7 +396,7 @@ function barChart(values, starts, period, typeLabel, width) {
     const shape = v
       ? `<path style="--i:${i}" d="M${x},${top + h} V${top + r} Q${x},${top} ${x + r},${top} H${x + barW - r} Q${x + barW},${top} ${x + barW},${top + r} V${top + h} Z"/>`
       : '';
-    const tip = `${periodLabel(starts[i], period, true)}: <strong>${v}</strong> ${typeLabel.toLowerCase()}`;
+    const tip = `${periodLabel(starts[i], period, true)}: <strong>${v}</strong> ${escapeHtml(unit)}`;
     return `<g class="bar" data-tip="${escapeHtml(tip)}">
       <rect x="${padL + i * step}" y="${padT}" width="${step}" height="${plotH}"/>${shape}</g>`;
   }).join('');
@@ -357,40 +411,46 @@ function renderStats({ animate = true } = {}) {
   const period = state.period;
   const compact = els.main.clientWidth < 560;
   const span = PERIODS[period][compact ? 'compact' : 'span'];
-  const stats = computeStats(period, span);
+  const stats = computeStats(period, span, state.statsBy);
   const toggle = Object.entries(PERIODS).map(([id, p]) =>
     `<button type="button" data-period="${id}" aria-pressed="${id === period}">${p.label}</button>`).join('');
+  const byToggle = [['type', 'By type'], ['area', 'By component']].map(([id, label]) =>
+    `<button type="button" data-stats-by="${id}" aria-pressed="${id === state.statsBy}">${label}</button>`).join('');
 
   let body;
   if (!stats) {
     body = '<p class="status">Release dates not available: charts cannot be built.</p>';
   } else {
     const n = stats.starts.length;
-    body = `<div class="chart-grid${animate ? '' : ' still'}">${TYPES.map((t, i) => {
-      const values = stats.counts[t.id];
+    body = `<div class="chart-grid${animate ? '' : ' still'}">${stats.groups.map((g, i) => {
+      const values = g.values;
       const total = values.reduce((a, b) => a + b, 0);
-      return `<section class="chart-card t-${t.id}" style="--d:${i * 60}ms">
-        <h3>${t.label}</h3>
+      return `<section class="chart-card ${g.cls}" style="--d:${Math.min(i, 8) * 60}ms">
+        <h3>${escapeHtml(g.label)}</h3>
         <p class="chart-kpi"><strong>${values[n - 1]}</strong> ${PERIODS[period].current}
           · ${values[n - 2] ?? 0} in the previous period · ${total} across the chart</p>
-        <div class="chart-plot" data-chart="${t.id}"></div>
+        <div class="chart-plot" data-chart="${i}"></div>
       </section>`;
     }).join('')}</div>
     <p class="stats-note">Entries are counted by the date each version was published on npm.
       ${stats.undated ? `${stats.undated} undated versions are not included.` : ''}
-      ${span !== Infinity ? `Last ${span} ${PERIODS[period].unit}.` : ''}</p>`;
+      ${span !== Infinity ? `Last ${span} ${PERIODS[period].unit}.` : ''}
+      ${state.statsBy === 'area' ? `Components with fewer than ${MIN_AREA_ENTRIES} entries are grouped in ${OTHER_AREAS_LABEL}; ${GENERAL_LABEL} counts entries without a component.` : ''}</p>`;
   }
 
   els.main.innerHTML = `
     <header class="stats-head">
-      <div><h2>Stats</h2><p>How many entries of each type ship over time.</p></div>
-      <div class="segmented" role="group" aria-label="Group by">${toggle}</div>
+      <div><h2>Stats</h2><p>How many entries of each ${state.statsBy === 'area' ? 'component' : 'type'} ship over time.</p></div>
+      <div class="stats-controls">
+        <div class="segmented" role="group" aria-label="Chart by">${byToggle}</div>
+        <div class="segmented" role="group" aria-label="Group by">${toggle}</div>
+      </div>
     </header>${body}`;
 
   // Disegna ogni SVG alla larghezza reale della sua card, così il testo non si deforma.
   for (const plot of els.main.querySelectorAll('.chart-plot')) {
-    const t = TYPES.find((x) => x.id === plot.dataset.chart);
-    plot.innerHTML = barChart(stats.counts[t.id], stats.starts, period, t.label, plot.clientWidth);
+    const g = stats.groups[plot.dataset.chart];
+    plot.innerHTML = barChart(g.values, stats.starts, period, g.label, g.unit, plot.clientWidth);
   }
 }
 
@@ -507,6 +567,19 @@ els.main.addEventListener('click', (e) => {
   if (period) {
     state.period = period.dataset.period;
     renderStats();
+    return;
+  }
+  const by = e.target.closest('[data-stats-by]');
+  if (by) {
+    state.statsBy = by.dataset.statsBy;
+    renderStats();
+    return;
+  }
+  const areaChip = e.target.closest('[data-area]');
+  if (areaChip) {
+    const a = areaChip.dataset.area;
+    state.hiddenAreas.has(a) ? state.hiddenAreas.delete(a) : state.hiddenAreas.add(a);
+    renderVersion(state.current);
     return;
   }
   const chip = e.target.closest('[data-type]');
