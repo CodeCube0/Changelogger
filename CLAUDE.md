@@ -25,12 +25,14 @@ Changelogger mostra il changelog di Claude Code in modo leggibile e genera promp
 
 Un solo file, diviso in sezioni commentate:
 
-- **Parsing**: `parseChangelog` divide il markdown sulle righe `## `; `classify` estrae l'area (`[VSCode] …`, `Windows: …`) e la tipologia dalla prima parola, tramite `TYPE_BY_VERB`. Per classificare meglio le voci si amplia `TYPE_BY_VERB`.
+- **Parsing**: `parseChangelog` divide il markdown sulle righe `## `; `classify` estrae l'area (`[VSCode] …`, `Windows: …`) e la tipologia dalla prima parola, tramite `TYPE_BY_VERB`. Per classificare meglio le voci si amplia `TYPE_BY_VERB`. I nomi diversi dello stesso componente si uniscono in `AREA_ALIASES`; le voci senza area finiscono nel gruppo `General`.
 - **Dati**: `loadData` scarica in parallelo il changelog da GitHub e i metadati npm (campo `time` = data di uscita per versione). Se npm fallisce, l'app funziona senza date. Entrambe le fonti rispondono con `Access-Control-Allow-Origin: *`.
 - **Stato**: un unico oggetto `state` (versioni, versione corrente, ricerca, filtri, vista `version` | `stats`, periodo dei grafici).
 - **Viste**: `renderMain` sceglie tra ricerca (`renderSearch`), statistiche (`renderStats`) e dettaglio versione (`renderVersion`). Ogni render ricostruisce l'HTML della sezione: non ci sono aggiornamenti parziali del DOM.
 - **Routing**: l'hash dell'URL è la versione (`#2.1.332`) oppure `#stats` (accettato anche il vecchio `#statistiche`); `route()` lo interpreta, `select()` e `showStats()` fanno `pushState`.
 - **Prompt**: `buildPrompt` sostituisce i segnaposto `{{…}}`; "Copia e apri" è un vero `<a target="_blank">` il cui `href` viene da `openUrl` in `prompts.js`. Deve restare un link (non `window.open` dopo un `await`): su mobile serve per aprire l'app installata e per non essere bloccato come popup.
+- **Filtri**: nel dettaglio versione una voce si vede se sono attive sia la sua tipologia (`hiddenTypes`) sia il suo componente (`hiddenAreas`).
+- **Statistiche**: `statsBy` sceglie i grafici per tipologia o per componente (`statGroups`): un grafico per ogni componente con almeno `MIN_AREA_ENTRIES` voci, gli altri in `Other components`.
 - **Grafici**: SVG disegnati a mano in `barChart`, alla larghezza reale della card (misurata dopo il render), così il testo non si deforma. Periodi in ora locale, settimane da lunedì. Su schermi stretti si mostrano meno periodi (`PERIODS[*].compact`).
 
 ## Stile (`app/style.css`)
