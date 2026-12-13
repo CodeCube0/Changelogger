@@ -1,7 +1,7 @@
 // Genera dist/ a partire da app/: index.html, style.css e app.js
-// minificati, con il JavaScript anche offuscato.
+// minificati, con il JavaScript anche offuscato, più le icone così come sono.
 // Uso: npm run build
-import { readFile, writeFile, rm, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, rm, mkdir, copyFile } from 'node:fs/promises';
 import { minify as minifyHtml } from 'html-minifier-terser';
 import { minify as minifyJs } from 'terser';
 import { transform as transformCss } from 'lightningcss';
@@ -68,4 +68,8 @@ await writeFile(new URL('index.html', OUT), await minifyHtml(versioned, {
   minifyJS: true,
 }));
 
-console.log(`dist/ generata (v${version}): index.html, style.css, app.js`);
+// Icone (favicon e icona per la schermata Home di iOS): copiate così come sono.
+const ICONS = ['icon.svg', 'apple-touch-icon.png'];
+for (const name of ICONS) await copyFile(new URL(name, SRC), new URL(name, OUT));
+
+console.log(`dist/ generata (v${version}): index.html, style.css, app.js, ${ICONS.join(', ')}`);

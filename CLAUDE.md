@@ -10,6 +10,7 @@ Changelogger mostra il changelog di Claude Code in modo leggibile e genera promp
 - `build.mjs`: genera `dist/` (HTML e CSS minificati, JS minificato e offuscato) con `npm run build`.
 - `.github/workflows/pages.yml`: a ogni push su `main` esegue la build e pubblica `dist/` su GitHub Pages.
 - Versione dell'app: solo in `package.json` (`version`). `build.mjs` la inserisce nell'etichetta `.app-version` di `index.html`, che nei sorgenti mostra `dev`.
+- Icone: `app/icon.svg` (favicon) e `app/apple-touch-icon.png` (180×180, schermata Home di iOS, che non accetta SVG), copiate in `dist/` da `build.mjs`. Il PNG è l'SVG renderizzato: se cambi l'SVG rigeneralo, per esempio con Chrome headless (`--headless=new --window-size=180,180 --screenshot=…` su una pagina che mostra l'SVG a 180px).
 - `ultimo-changelog-claude-code.command`: script bash per macOS che copia l'ultima versione negli appunti.
 
 ## Regole
