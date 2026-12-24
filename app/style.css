@@ -182,12 +182,15 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 }
 .rail-head {
   animation: fade-in .4s var(--ease-out) .2s both;
-  padding: 14px 20px 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 14px 10px 20px;
   font: 12px var(--f-mono);
   color: var(--ink-3);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+.btn-pick { padding: 4px 12px; font: 500 13px/1.5 var(--f-body); }
+.btn-pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .version-list { overflow-y: auto; padding: 0 10px 24px; }
 
 .month {
@@ -225,6 +228,25 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .v-meta { font: 12px var(--f-mono); color: var(--ink-3); white-space: nowrap; }
 .v-new { color: var(--accent); font-weight: 600; }
 
+/* Scelta di più versioni: ogni riga diventa una casella, il mese le prende tutte */
+button.month {
+  display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 8px;
+  border: 0; border-bottom: 1px solid var(--rule); text-align: left;
+}
+button.month .v-meta { color: var(--accent); }
+button.month:hover .v-meta { text-decoration: underline; }
+.picking .v-item { align-items: center; justify-content: flex-start; }
+.picking .v-item:hover, .picking .v-item:active { transform: none; }
+.picking .v-item .v-meta { margin-left: auto; }
+.picking .v-item::before {
+  content: ""; flex: none; width: 16px; height: 16px;
+  display: grid; place-items: center;
+  border: 1.5px solid var(--ink-3); border-radius: 4px;
+  font: 600 11px/1 var(--f-mono); color: var(--accent-ink);
+}
+.picking .v-item[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.picking .v-item[aria-pressed="true"]::before { content: "✓"; background: var(--accent); border-color: var(--accent); }
+
 /* ---------- Main ---------- */
 .main { --pad-x: clamp(20px, 4vw, 56px); overflow-y: auto; padding: 36px var(--pad-x) 80px; outline: none; }
 
@@ -244,6 +266,9 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   padding: 16px var(--pad-x) 20px;
   border-bottom: 1px solid var(--rule);
 }
+/* Un gruppo può avere decine di versioni e componenti: fissa coprirebbe le voci */
+.release-group { position: static; }
+.release-versions { margin: 0 0 14px; font: 13px/1.6 var(--f-mono); color: var(--ink-2); }
 /* Entrata solo quando si cambia versione, non a ogni filtro */
 .release-head.enter .release-kicker { animation: rise .4s var(--ease-out) both; }
 .release-head.enter .release-title { animation: title-in .6s var(--ease-out) .05s both; }
@@ -330,6 +355,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   padding: 0 6px; margin-right: 6px;
   vertical-align: 1px;
 }
+.area-version { text-transform: none; letter-spacing: 0; color: var(--ink-3); background: var(--paper-2); }
 mark {
   color: inherit; border-radius: 2px;
   /* Evidenziazione che si "stende" sotto la parola trovata */
@@ -343,6 +369,10 @@ mark {
 .t-changed  { --c: var(--t-changed); }
 .t-removed  { --c: var(--t-removed); }
 .t-other    { --c: var(--t-other); }
+
+/* Scelta multipla: le voci si aggiornano sul posto, senza rientrare */
+.main.still :is(.section, .section h3, .entry, .status, .result-group, .results-head, .results-sub, mark),
+.main.still .section h3::after { animation: none; }
 
 /* Risultati di ricerca */
 .results-head { font: 400 40px/1 var(--f-display); margin: 0 0 6px; animation: title-in .45s var(--ease-out) both; }
@@ -460,6 +490,10 @@ mark {
 .prompt-hint { margin: 0; font-size: 12.5px; color: var(--ink-3); }
 .prompt-hint:not(:empty) { animation: rise .3s var(--ease-out); }
 
+/* ---------- Telefono: barra in basso e pannello delle versioni ---------- */
+/* Visibili solo sotto i 720px, vedi Responsive */
+.dock, .sheet-head, .sheet-backdrop, .prompt-toggle, .v-count { display: none; }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 24px;
@@ -489,6 +523,8 @@ mark {
 @keyframes breathe   { 50% { opacity: .55; } }
 @keyframes glow      { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); } }
 @keyframes shake     { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+
+@keyframes sheet-in  { from { transform: translateY(100%); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -530,5 +566,88 @@ mark {
   .prompt-panel { order: 2; padding: 14px 16px; }
   .panel-title { display: none; }
   .main { order: 3; }
-  .main { --pad-x: 16px; padding: 24px var(--pad-x) 40px; }
+  .main { --pad-x: 16px; padding: 24px var(--pad-x) 120px; }
+
+  /* Il prompt si apre solo per modificarlo: copia e assistenti stanno nella barra */
+  .prompt-tabs, .prompt-actions, .prompt-hint, .btn-pick { display: none; }
+  .prompt-panel { padding: 0 16px; gap: 0; }
+  .prompt-toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 48px; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 500;
+  }
+  .prompt-toggle::after { content: "+"; font: 20px/1 var(--f-mono); color: var(--ink-2); }
+  .prompt-panel.open .prompt-toggle::after { content: "−"; }
+  .prompt-panel:not(.open) .prompt-text { display: none; }
+  /* 16px: sotto, iOS ingrandisce la pagina quando si scrive */
+  .prompt-text { height: 40vh; margin-bottom: 16px; font-size: 16px; }
+
+  /* Barra in basso: ogni riga è un blocco unico a tutta larghezza */
+  .dock {
+    --line: color-mix(in srgb, var(--ink-3) 45%, var(--rule));
+    --row: 50px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 7;
+    flex-direction: column; gap: 10px;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--paper-2); border-top: 1px solid var(--rule);
+  }
+  .dock:not([hidden]) { display: flex; }
+  .dock:not(.picking) .dock-sheet, .dock.picking .dock-pick { display: none; }
+  .dock-bar { display: flex; gap: 10px; }
+  .dock .segmented { display: flex; flex: 1; min-width: 0; border-color: var(--line); border-radius: 12px; background: var(--card); }
+  .dock .segmented[hidden] { display: none; }
+  .dock .segmented > * {
+    flex: 1; min-width: 0; height: var(--row); padding: 0 2px;
+    display: grid; place-items: center;
+    border: 0; border-right: 1px solid var(--rule);
+    background: var(--card); color: var(--ink);
+    font: 500 15px/1.2 var(--f-body); text-align: center; text-decoration: none; white-space: nowrap;
+  }
+  .dock .segmented > :last-child { border-right: 0; }
+  .dock .segmented > [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .dock .segmented > .current { background: var(--accent); color: var(--accent-ink); }
+  .dock .segmented > :disabled, .dock .segmented > a:not([href]) { color: var(--ink-3); background: var(--card); }
+  .dock .segmented > :focus-visible { outline-offset: -4px; }
+  .dock-pick {
+    flex: none; min-width: 96px; height: calc(var(--row) + 2px); padding: 0 10px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--card); color: var(--ink); font-weight: 500; white-space: nowrap;
+  }
+  .dock-pick:has(+ [hidden]) { flex: 1; }
+  .dock-status { margin: 0 0 -4px; font-size: 14px; line-height: 20px; text-align: center; color: var(--ink-2); }
+
+  /* Pannello: l'elenco sale dal basso, con la barra come piede */
+  .sheet-backdrop:not([hidden]) {
+    display: block; position: fixed; inset: 0; z-index: 5;
+    border: 0; border-radius: 0; background: rgb(20 16 10 / .5);
+    animation: fade-in .25s ease both;
+  }
+  .rail.picking {
+    position: fixed; inset: auto 0 0; z-index: 6;
+    height: 86vh; height: min(86dvh, 700px); max-height: none;
+    padding-bottom: calc(231px + env(safe-area-inset-bottom, 0px));
+    border: 0; border-radius: 22px 22px 0 0; background: var(--card); overflow: hidden;
+    animation: sheet-in .35s var(--ease-out);
+  }
+  /* Il posto lasciato dall'elenco, così il contenuto dietro non salta */
+  .layout:has(> .rail.picking) { padding-top: 30vh; }
+  .rail.picking .rail-head { display: none; }
+  .rail.picking .sheet-head {
+    display: grid; grid-template-columns: 1fr auto; align-items: baseline;
+    padding: 0 18px 10px; border-bottom: 1px solid var(--rule);
+  }
+  .sheet-handle { grid-column: 1 / -1; height: 30px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+  .sheet-handle::before { content: ""; width: 44px; height: 5px; border-radius: 9px; background: color-mix(in srgb, var(--ink-3) 60%, var(--card)); }
+  .sheet-head h2 { margin: 0; font: 400 28px/1.1 var(--f-display); }
+  .sheet-head span { font: 13px var(--f-mono); color: var(--ink-2); }
+  .picking .version-list { flex: 1; min-height: 0; padding: 0; overscroll-behavior: contain; }
+  .picking .month { min-height: 44px; margin: 0; padding: 0 18px; display: flex; align-items: center; background: var(--card); }
+  .picking .v-item { gap: 12px; height: 50px; padding: 0 18px; border-radius: 0; border-bottom: 1px solid var(--paper-2); }
+  .picking .v-item::before { width: 22px; height: 22px; border-radius: 6px; font-size: 13px; }
+  .picking .v-num { font-size: 15px; }
+  .picking .v-count { display: inline; font-size: 14px; color: var(--ink-2); }
+  .picking .v-meta { font-size: 13px; }
+
+  /* I messaggi stanno sopra la barra; nel pannello li mostra la barra stessa */
+  .toast { bottom: 100px; width: max-content; max-width: calc(100vw - 32px); }
+  .dock.picking ~ .toast { display: none; }
 }

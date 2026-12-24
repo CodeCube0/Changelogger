@@ -20,8 +20,9 @@ Il progetto contiene due strumenti:
 - **Area di ogni voce.** Prefissi come `Windows:`, `[VSCode]` o `[Claude Tag]` diventano un'etichetta accanto alla voce.
 - **Ricerca in tutto il changelog.** Cerca in tutte le versioni ed evidenzia i risultati. Premi `/` per iniziare a cercare ed `Esc` per svuotare.
 - **Prompt pronti per Claude, ChatGPT e Gemini.** Per ogni versione l'app compila un prompt che chiede all'assistente di raccontare le novità in modo discorsivo, sempre in inglese. Puoi modificarlo, copiarlo o aprirlo direttamente nell'assistente scelto.
+- **Gruppi di versioni** (pulsante **Group**). Scegli più versioni dall'elenco, o un mese intero, e leggile insieme con un solo prompt che le riguarda tutte.
 - **Statistiche** (pulsante **Stats**). Un grafico per tipologia mostra quante voci escono per settimana, mese o anno.
-- **Link diretti.** Ogni versione ha il suo indirizzo (es. `#2.1.332`), e anche le statistiche (`#stats`; il vecchio `#statistiche` funziona ancora).
+- **Link diretti.** Ogni versione ha il suo indirizzo (es. `#2.1.332`), ogni gruppo il suo (es. `#2.1.332+2.1.331`), e anche le statistiche (`#stats`; il vecchio `#statistiche` funziona ancora).
 - **Interfaccia in inglese.**
 - **Tema chiaro e scuro** automatico, e layout pensato anche per il telefono.
 
@@ -41,6 +42,12 @@ python3 -m http.server 8765
 # poi apri http://localhost:8765
 ```
 
+### Raggruppare più versioni
+
+Premi **Group** sopra l'elenco: ogni versione diventa una casella da selezionare, e **Select all** accanto al mese le prende tutte. Voci e prompt si aggiornano a ogni scelta. Con **Done** torni all'elenco normale e il gruppo resta aperto; premi di nuovo **Group** per modificarlo. Durante una ricerca puoi scegliere tra le sole versioni con risultati: svuota la ricerca per vedere il gruppo.
+
+Su telefono i comandi stanno in basso, a portata di pollice. **Group** apre un pannello con l'elenco e quattro scelte rapide: **Last 3**, **This week**, **Last 10** e **Short ones** (le versioni degli ultimi 30 giorni con al massimo 3 voci). **Read** chiude il pannello, **Copy** copia il prompt, e un tocco su Claude, ChatGPT o Gemini lo copia e apre l'assistente. Il testo del prompt si modifica dalla riga **Edit prompt**.
+
 ### I prompt
 
 Il pannello **Prompt** ha una scheda per assistente:
@@ -53,14 +60,15 @@ Il pannello **Prompt** ha una scheda per assistente:
 
 Quando il prompt è troppo lungo per il link, viene comunque copiato: basta incollarlo nella chat. Su telefono i link possono aprire direttamente l'app dell'assistente, se è installata.
 
-Il testo dei prompt si modifica in `app/prompts.js`. Ogni assistente ha il suo modello e può usare questi segnaposto:
+Il testo dei prompt si modifica in `app/prompts.js`. Ogni assistente ha un modello per una versione (`template`) e uno per i gruppi (`groupTemplate`), che possono usare questi segnaposto:
 
 | Segnaposto      | Diventa                                   |
 |-----------------|-------------------------------------------|
-| `{{version}}`   | il numero di versione, es. `2.1.332`      |
-| `{{date}}`      | la data di uscita, es. `24/11/2026`       |
-| `{{count}}`     | il numero di voci della versione          |
-| `{{changelog}}` | il testo completo della versione, in markdown |
+| `{{version}}`   | il numero di versione, es. `2.1.332`; in un gruppo, l'elenco |
+| `{{releases}}`  | quante versioni ci sono nel prompt        |
+| `{{date}}`      | la data di uscita, es. `11/24/2026`; in un gruppo, l'intervallo |
+| `{{count}}`     | il numero di voci (in un gruppo, il totale) |
+| `{{changelog}}` | il testo completo della versione o delle versioni, in markdown |
 
 ### Le statistiche
 

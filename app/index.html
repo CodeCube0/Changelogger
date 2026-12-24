@@ -34,8 +34,14 @@
 
   <div class="layout">
     <nav class="rail" aria-label="Versions">
+      <div class="sheet-head">
+        <button id="sheet-handle" class="sheet-handle" type="button" aria-label="Close the list"></button>
+        <h2 id="sheet-title"></h2>
+        <span id="sheet-total"></span>
+      </div>
       <div class="rail-head">
-        <span id="rail-count">—</span>
+        <span id="rail-count" aria-live="polite">—</span>
+        <button id="pick" class="btn-ghost btn-pick" type="button" aria-pressed="false" title="Pick several releases to read and prompt together">Group</button>
       </div>
       <div id="version-list" class="version-list"></div>
     </nav>
@@ -46,6 +52,7 @@
 
     <aside id="prompt-panel" class="prompt-panel" aria-label="Prompt generator" hidden>
       <h2 class="panel-title">Prompt</h2>
+      <button id="prompt-toggle" class="prompt-toggle" type="button" aria-expanded="false" aria-controls="prompt-text">Edit prompt</button>
       <div id="prompt-tabs" class="prompt-tabs" role="tablist"></div>
       <textarea id="prompt-text" class="prompt-text" spellcheck="false" aria-label="Prompt text"></textarea>
       <div class="prompt-actions">
@@ -54,6 +61,21 @@
       </div>
       <p id="prompt-hint" class="prompt-hint"></p>
     </aside>
+  </div>
+
+  <!-- Solo su telefono: comandi a portata di pollice e sfondo del pannello delle versioni -->
+  <button id="sheet-backdrop" class="sheet-backdrop" type="button" aria-label="Close the list" hidden></button>
+  <div id="dock" class="dock" hidden>
+    <div id="dock-presets" class="segmented dock-sheet" role="group" aria-label="Quick pick"></div>
+    <div class="segmented dock-sheet">
+      <button id="dock-read" type="button">Read</button>
+      <button id="dock-copy" type="button">Copy</button>
+    </div>
+    <p id="dock-status" class="dock-status dock-sheet" aria-live="polite"></p>
+    <div class="dock-bar">
+      <button id="dock-pick" class="dock-pick" type="button">Group</button>
+      <div id="dock-targets" class="segmented" role="group" aria-label="Copy and open in"></div>
+    </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

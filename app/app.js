@@ -41,14 +41,29 @@ const areaLabel = (key) => key || GENERAL_LABEL;
 const MIN_AREA_ENTRIES = 10;
 const OTHER_AREAS_LABEL = 'Other components';
 
+// L'ultimo assistente usato resta quello in evidenza anche alla visita successiva.
+const ASSISTANT_KEY = 'changelogger.assistant';
+function savedAssistant() {
+  let id = null;
+  try { id = localStorage.getItem(ASSISTANT_KEY); } catch { /* archivio non disponibile */ }
+  return PROMPTS.some((p) => p.id === id) ? id : PROMPTS[0].id;
+}
+function setAssistant(id) {
+  state.promptId = id;
+  try { localStorage.setItem(ASSISTANT_KEY, id); } catch { /* archivio non disponibile */ }
+}
+
 const state = {
   versions: [],          // [{ version, date, raw, entries: [{ text, type, area }] }]
   byVersion: new Map(),
-  current: null,
+  selected: [],          // versioni aperte, nell'ordine del changelog (più di una = gruppo)
+  current: null,         // ciò che si mostra: la versione aperta o il gruppo unito da mergeReleases
+  picking: false,        // scelta di più versioni dall'elenco (pulsante "Group")
   query: '',
   hiddenTypes: new Set(),
   hiddenAreas: new Set(),  // componenti nascosti (GENERAL = voci senza componente)
-  promptId: PROMPTS[0].id,
+  promptId: savedAssistant(),
+  promptEdited: false,   // testo del prompt modificato a mano
   view: 'version',       // 'version' | 'stats'
   period: 'month',       // 'week' | 'month' | 'year'
   statsBy: 'type',       // 'type' | 'area'
@@ -60,10 +75,14 @@ const OLD_STATS_HASH = 'statistiche';
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  list: $('version-list'), railCount: $('rail-count'), main: $('main'),
+  list: $('version-list'), rail: document.querySelector('.rail'), railCount: $('rail-count'), pick: $('pick'), main: $('main'),
   search: $('search'), refresh: $('refresh'),
   panel: $('prompt-panel'), tabs: $('prompt-tabs'), text: $('prompt-text'),
   copy: $('prompt-copy'), open: $('prompt-open'), hint: $('prompt-hint'),
+  promptToggle: $('prompt-toggle'),
+  sheetTitle: $('sheet-title'), sheetTotal: $('sheet-total'), sheetHandle: $('sheet-handle'), backdrop: $('sheet-backdrop'),
+  dock: $('dock'), dockPresets: $('dock-presets'), dockRead: $('dock-read'), dockCopy: $('dock-copy'),
+  dockStatus: $('dock-status'), dockPick: $('dock-pick'), dockTargets: $('dock-targets'),
   toast: $('toast'), statsLink: $('stats-link'), tip: $('chart-tip'),
 };
 
@@ -108,6 +127,20 @@ function parseChangelog(md, times) {
       entries,
     };
   });
+}
+
+// Unisce più versioni in un oggetto con la stessa forma di una versione, così
+// dettaglio, filtri e prompt funzionano allo stesso modo. Ogni voce ricorda la sua versione.
+function mergeReleases(releases) {
+  const dates = releases.filter((v) => v.date).map((v) => v.date);
+  return {
+    releases,
+    version: releases.map((v) => v.version).join(', '),
+    date: dates.length ? new Date(Math.max(...dates)) : null,
+    firstDate: dates.length ? new Date(Math.min(...dates)) : null,
+    raw: releases.map((v) => v.raw).join('\n\n'),
+    entries: releases.flatMap((v) => v.entries.map((e) => ({ ...e, version: v.version }))),
+  };
 }
 
 async function loadData() {
@@ -158,7 +191,8 @@ function inline(text, query = '') {
 
 // `i` è la posizione nell'elenco: ritarda l'animazione di entrata (fino a 15 voci).
 function entryHtml(e, query, i = 0) {
-  const area = e.area ? `<span class="area">${escapeHtml(e.area)}</span>` : '';
+  const area = (e.version ? `<span class="area area-version">${escapeHtml(e.version)}</span>` : '')
+    + (e.area ? `<span class="area">${escapeHtml(e.area)}</span>` : '');
   return `<li class="entry t-${e.type}" style="--i:${Math.min(i, 15)}">${area}${inline(e.body, query)}</li>`;
 }
 
@@ -171,13 +205,28 @@ function replay(el, cls) {
 
 // ---------- Render: elenco versioni ----------
 
-function renderList() {
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const monthOf = (v) => (v.date ? monthFmt.format(v.date) : 'Unknown date');
+
+// Versioni nell'elenco: tutte, o solo quelle con risultati durante una ricerca.
+function listedVersions() {
   const q = state.query.toLowerCase();
-  const visible = q
+  return q
     ? state.versions.filter((v) => v.entries.some((e) => e.text.toLowerCase().includes(q)))
     : state.versions;
+}
 
-  els.railCount.textContent = q
+function renderList() {
+  const q = state.query.toLowerCase();
+  const visible = listedVersions();
+  const selected = new Set(state.selected);
+
+  els.rail.classList.toggle('picking', state.picking);
+  els.pick.textContent = state.picking ? 'Done' : 'Group';
+  els.pick.setAttribute('aria-pressed', state.picking);
+  els.sheetTitle.textContent = selected.size ? plural(selected.size, 'release', 'releases') : 'Pick releases';
+  els.sheetTotal.textContent = plural(state.current?.entries.length ?? 0, 'entry', 'entries');
+  els.railCount.textContent = state.picking ? `${selected.size} selected` : q
     ? `${visible.length} ${visible.length === 1 ? 'version' : 'versions'} with results`
     : `${state.versions.length} versions`;
 
@@ -185,26 +234,38 @@ function renderList() {
   let lastMonth = null;
   let n = 0;
   for (const v of visible) {
-    const month = v.date ? monthFmt.format(v.date) : 'Unknown date';
+    const month = monthOf(v);
     if (month !== lastMonth) {
-      html += `<div class="month" style="--i:${n++}">${month}</div>`;
+      // Durante la scelta il mese seleziona tutte le sue versioni. Senza date no:
+      // "Unknown date" può contenere l'intero changelog.
+      if (state.picking && v.date) {
+        const all = visible.every((o) => monthOf(o) !== month || selected.has(o));
+        html += `<button class="month" type="button" data-month="${month}" style="--i:${n++}"
+          aria-pressed="${all}">${month}<span class="v-meta">${all ? 'Clear' : 'Select all'}</span></button>`;
+      } else {
+        html += `<div class="month" style="--i:${n++}">${month}</div>`;
+      }
       lastMonth = month;
     }
     const meta = isToday(v.date)
       ? '<span class="v-new">today</span>'
       : v.date ? v.date.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' }) : '';
     html += `<button class="v-item" type="button" data-v="${escapeHtml(v.version)}" style="--i:${n++}"
-      aria-current="${state.view === 'version' && v === state.current}"><span class="v-num">${escapeHtml(v.version)}</span>
+      ${state.picking ? 'aria-pressed' : 'aria-current'}="${state.view === 'version' && selected.has(v)}"><span class="v-num">${escapeHtml(v.version)}</span>
+      <span class="v-count">${plural(v.entries.length, 'entry', 'entries')}</span>
       <span class="v-meta">${meta}</span></button>`;
   }
   els.list.innerHTML = html || '<p class="status">No versions.</p>';
 
   // L'elenco entra animato solo quando cambia (caricamento o ricerca),
   // non a ogni selezione di versione.
+  // La classe va tolta: le righe ricostruite ripartirebbero da invisibili.
   const key = `${q}|${visible.length}`;
   if (key !== lastListKey) {
     lastListKey = key;
     replay(els.list, 'enter');
+  } else {
+    els.list.classList.remove('enter');
   }
 }
 let lastListKey = null;
@@ -222,7 +283,7 @@ function renderVersion(v) {
   const visible = v.entries.filter((e) => !state.hiddenTypes.has(e.type) && !state.hiddenAreas.has(areaKey(e)));
 
   const kicker = [
-    v.date ? `Released ${dateLong.format(v.date)}` : 'Release date not available',
+    v.date ? `Released ${v.releases ? dateFmt.formatRange(v.firstDate, v.date) : dateLong.format(v.date)}` : 'Release date not available',
     `${v.entries.length} ${v.entries.length === 1 ? 'entry' : 'entries'}`,
   ].map((s) => `<span>${s}</span>`).join('');
 
@@ -251,14 +312,16 @@ function renderVersion(v) {
       </section>`).join('');
 
   // L'intestazione si anima solo cambiando versione, non attivando i filtri.
-  const enter = v !== lastHeadVersion ? ' enter' : '';
+  const enter = v !== lastHeadVersion && !state.picking ? ' enter' : '';
   lastHeadVersion = v;
   els.main.innerHTML = `
-    <header class="release-head${enter}">
+    <header class="release-head${enter}${v.releases ? ' release-group' : ''}">
       <div class="release-kicker">
-        ${isToday(v.date) ? '<span class="badge-today">Out today</span>' : ''}${kicker}
+        ${isToday(v.date) && !v.releases ? '<span class="badge-today">Out today</span>' : ''}${kicker}
       </div>
-      <h2 class="release-title">${escapeHtml(v.version)}${v === state.versions[0] ? '<small>latest</small>' : ''}</h2>
+      ${v.releases
+        ? `<h2 class="release-title">${v.releases.length} releases</h2><p class="release-versions">${escapeHtml(v.version)}</p>`
+        : `<h2 class="release-title">${escapeHtml(v.version)}${v === state.versions[0] ? '<small>latest</small>' : ''}</h2>`}
       <div class="filters">${chips}</div>
       ${areaChips ? `<div class="filters filters-area" aria-label="Components">${areaChips}</div>` : ''}
     </header>
@@ -456,6 +519,8 @@ function renderStats({ animate = true } = {}) {
 
 function renderMain() {
   els.tip.hidden = true;
+  // Durante la scelta multipla il contenuto cambia a ogni tocco: niente entrate.
+  els.main.classList.toggle('still', state.picking);
   els.statsLink.textContent = state.view === 'stats' ? 'Changelog' : 'Stats';
   if (state.query) {
     renderSearch();
@@ -467,7 +532,48 @@ function renderMain() {
     renderVersion(state.current);
     els.panel.hidden = false;
     renderPrompt();
+  } else if (state.picking) {
+    els.main.innerHTML = '<p class="status">Pick one or more releases from the list.</p>';
+    els.panel.hidden = true;
   }
+  renderDock();
+}
+
+// ---------- Render: barra in basso (telefono) ----------
+
+// Scelte rapide sulle versioni elencate. "Short ones" guarda solo le uscite recenti:
+// in tutto il changelog le versioni corte sono centinaia.
+const SHORT_ENTRIES = 3;
+const SHORT_DAYS = 30;
+const PRESETS = [
+  { label: 'Last 3', pick: (list) => list.slice(0, 3) },
+  { label: 'This week', pick: (list) => list.filter((v) => v.date && v.date >= periodStart(new Date(), 'week')) },
+  { label: 'Last 10', pick: (list) => list.slice(0, 10) },
+  { label: 'Short ones', pick: (list) => list.filter((v) => v.entries.length <= SHORT_ENTRIES
+    && v.date && Date.now() - v.date < SHORT_DAYS * 864e5) },
+];
+const presetNames = (i) => PRESETS[i].pick(listedVersions()).map((v) => v.version);
+const isPicked = (names) => names.length === state.selected.length
+  && state.selected.every((v) => names.includes(v.version));
+
+const DOCK_STATUS = 'Copy and open in';
+
+// Il CSS la mostra solo su schermi stretti. Durante la scelta multipla si
+// allarga e fa da piede al pannello delle versioni.
+function renderDock() {
+  const searching = !!state.query && !state.picking;
+  els.dock.hidden = state.view === 'stats' && !state.query;
+  els.dock.classList.toggle('picking', state.picking);
+  els.backdrop.hidden = !state.picking;
+  els.dockPick.textContent = state.selected.length > 1 ? `Group · ${state.selected.length}` : 'Group';
+  els.dockTargets.hidden = searching;
+  els.dockCopy.disabled = !state.current;
+  els.dockPresets.innerHTML = state.picking ? PRESETS.map((p, i) => {
+    const names = presetNames(i);
+    return `<button type="button" data-preset="${i}" aria-pressed="${names.length > 0 && isPicked(names)}"
+      ${names.length ? '' : 'disabled'}>${p.label}</button>`;
+  }).join('') : '';
+  updateLinks();
 }
 
 // ---------- Prompt ----------
@@ -475,67 +581,132 @@ function renderMain() {
 function buildPrompt(def, v) {
   const values = {
     version: v.version,
-    date: v.date ? dateFmt.format(v.date) : 'unknown date',
+    releases: String(v.releases?.length ?? 1),
+    date: v.date ? dateFmt.formatRange(v.firstDate ?? v.date, v.date) : 'unknown date',
     count: String(v.entries.length),
     changelog: v.raw,
   };
-  return def.template.replace(/\{\{(\w+)\}\}/g, (m, k) => values[k] ?? m);
+  return (v.releases ? def.groupTemplate : def.template).replace(/\{\{(\w+)\}\}/g, (m, k) => values[k] ?? m);
 }
 
 function renderPrompt() {
-  const def = PROMPTS.find((p) => p.id === state.promptId);
+  els.text.value = buildPrompt(currentAssistant(), state.current);
+  state.promptEdited = false;
+  if (!state.picking) replay(els.text, 'swap');
+  els.hint.textContent = '';
+  showAssistant();
+}
+
+const currentAssistant = () => PROMPTS.find((p) => p.id === state.promptId);
+
+// Mette in evidenza l'assistente corrente, senza toccare il testo del prompt.
+function showAssistant() {
+  const def = currentAssistant();
   els.tabs.innerHTML = PROMPTS.map((p) =>
     `<button type="button" role="tab" data-prompt="${p.id}" aria-selected="${p.id === def.id}">${p.name}</button>`
   ).join('');
-  els.text.value = buildPrompt(def, state.current);
-  replay(els.text, 'swap');
   els.open.textContent = `Copy and open ${def.name}`;
-  els.hint.textContent = '';
-  updateOpenLink();
+  updateLinks();
+}
+
+// Testo per un assistente: quello a schermo se è il suo o se è stato modificato a mano.
+function promptFor(def) {
+  return state.promptEdited || def.id === state.promptId ? els.text.value : buildPrompt(def, state.current);
 }
 
 // Il pulsante "Copia e apri" è un vero link: su mobile un tocco su un <a>
 // apre l'app installata (universal/app link) in modo più affidabile di
 // window.open, e non viene bloccato come popup.
-function updateOpenLink() {
-  const def = PROMPTS.find((p) => p.id === state.promptId);
-  els.open.href = def.openUrl(els.text.value);
+// Lo stesso vale per gli assistenti della barra in basso: senza versioni
+// scelte restano senza href, quindi non attivi.
+function updateLinks() {
+  els.open.href = currentAssistant().openUrl(els.text.value);
+  for (const a of els.dockTargets.children) {
+    const def = PROMPTS.find((p) => p.id === a.dataset.target);
+    if (state.current) a.href = def.openUrl(promptFor(def));
+    else a.removeAttribute('href');
+    a.classList.toggle('current', def.id === state.promptId);
+  }
 }
 
-function copyPrompt() {
+function copyPrompt(msg = 'Prompt copied to clipboard', ms) {
   return navigator.clipboard.writeText(els.text.value)
     .then(() => {
-      toast('Prompt copied to clipboard');
+      toast(msg, ms);
       replay(els.copy, 'done');
       setTimeout(() => els.copy.classList.remove('done'), 900);
     });
 }
 
 let toastTimer;
-function toast(msg) {
+// Nel pannello su telefono il messaggio appare nella barra, al posto dell'etichetta.
+function toast(msg, ms = 1800) {
   els.toast.textContent = msg;
+  els.dockStatus.textContent = msg;
   els.toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1800);
+  toastTimer = setTimeout(() => {
+    els.toast.classList.remove('show');
+    els.dockStatus.textContent = DOCK_STATUS;
+  }, ms);
 }
 
 // ---------- Navigazione ----------
 
-function select(version, { push = true } = {}) {
-  const v = state.byVersion.get(version) || state.versions[0];
-  if (!v) return;
-  state.current = v;
+// Più versioni nell'hash sono separate da "+": #2.1.332+2.1.331
+const HASH_SEP = '+';
+const selectionHash = () => `#${state.selected.map((v) => v.version).join(HASH_SEP)}`;
+
+function setSelected(names) {
+  const wanted = new Set(names);
+  state.selected = state.versions.filter((v) => wanted.has(v.version));
+  state.current = state.selected.length > 1 ? mergeReleases(state.selected) : state.selected[0] ?? null;
   state.view = 'version';
+}
+
+// Apre una o più versioni; se nessuna esiste, l'ultima uscita.
+function select(names, { push = true } = {}) {
+  if (!state.versions.length) return;
+  setSelected(names);
+  if (!state.current) setSelected([state.versions[0].version]);
+  state.picking = false;
   state.query = '';
   els.search.value = '';
-  if (push && location.hash.slice(1) !== v.version) history.pushState(null, '', `#${v.version}`);
+  if (push && location.hash !== selectionHash()) history.pushState(null, '', selectionHash());
   renderList();
   renderMain();
   els.main.scrollTop = 0;
   els.list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
+// Inizia la scelta di più versioni, a partire da quelle aperte. Tutta la scelta
+// occupa un solo passo della cronologia: "indietro" torna a com'era prima.
+function startPicking() {
+  if (!state.versions.length) return;
+  setSelected(state.selected.map((v) => v.version));
+  state.picking = true;
+  history.pushState(null, '', selectionHash());
+  renderList();
+  renderMain();
+}
+
+// Aggiunge le versioni alla scelta, o le toglie se ci sono già tutte.
+function togglePicked(names) {
+  const picked = new Set(state.selected.map((v) => v.version));
+  const remove = names.every((n) => picked.has(n));
+  for (const n of names) remove ? picked.delete(n) : picked.add(n);
+  setPicked(picked);
+}
+
+function setPicked(names) {
+  setSelected(names);
+  history.replaceState(null, '', selectionHash());
+  renderList();
+  renderMain();
+}
+
 function showStats({ push = true } = {}) {
+  state.picking = false;
   state.view = 'stats';
   state.query = '';
   els.search.value = '';
@@ -549,14 +720,62 @@ function showStats({ push = true } = {}) {
 function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
   if (hash === STATS_HASH || hash === OLD_STATS_HASH) showStats({ push: false });
-  else select(hash, { push: false });
+  else select(hash.split(HASH_SEP), { push: false });
 }
 
 // ---------- Eventi ----------
 
 els.list.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-v]');
-  if (b) select(b.dataset.v);
+  const b = e.target.closest('[data-v], [data-month]');
+  if (!b) return;
+  const { v, month } = b.dataset;
+  if (!state.picking) { select([v]); return; }
+  togglePicked(month ? listedVersions().filter((o) => monthOf(o) === month).map((o) => o.version) : [v]);
+  // L'elenco è stato ricostruito: rimetti il focus sulla stessa riga.
+  [...els.list.querySelectorAll('button')]
+    .find((o) => o.dataset.v === v && o.dataset.month === month)?.focus({ preventScroll: true });
+});
+
+function stopPicking() {
+  if (state.current && !state.query) {
+    // Il gruppo è già a schermo: basta chiudere la scelta.
+    state.picking = false;
+    renderList();
+    renderDock();
+  } else select(state.selected.map((v) => v.version));
+}
+
+els.pick.addEventListener('click', () => (state.picking ? stopPicking() : startPicking()));
+
+// Barra in basso e pannello delle versioni su telefono.
+els.dockPick.addEventListener('click', startPicking);
+for (const b of [els.dockRead, els.sheetHandle, els.backdrop]) b.addEventListener('click', stopPicking);
+els.dockPresets.addEventListener('click', (e) => {
+  const i = e.target.closest('[data-preset]')?.dataset.preset;
+  if (i === undefined) return;
+  const names = presetNames(i);
+  setPicked(isPicked(names) ? [] : names);
+  els.dockPresets.querySelector(`[data-preset="${i}"]`).focus({ preventScroll: true });
+});
+els.dockCopy.addEventListener('click', () => copyPrompt().catch(() => toast('Copy failed')));
+els.dockTargets.innerHTML = PROMPTS.map((p) =>
+  `<a data-target="${p.id}" target="_blank" rel="noopener" aria-label="Copy and open ${p.name}">${p.name}</a>`).join('');
+els.dockStatus.textContent = DOCK_STATUS;
+els.dockTargets.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href]');
+  if (!a) return;
+  const def = PROMPTS.find((p) => p.id === a.dataset.target);
+  els.text.value = promptFor(def);
+  setAssistant(def.id);
+  showAssistant();
+  const sent = a.href.includes('?q=');
+  copyPrompt(sent ? `Copied for ${def.name}` : `Copied. Paste it into ${def.name}`, sent ? 1800 : 5000)
+    .catch(() => toast('Copy failed'));
+});
+
+els.promptToggle.addEventListener('click', () => {
+  const open = els.panel.classList.toggle('open');
+  els.promptToggle.setAttribute('aria-expanded', open);
 });
 
 els.main.addEventListener('click', (e) => {
@@ -590,7 +809,7 @@ els.main.addEventListener('click', (e) => {
     return;
   }
   const v = e.target.closest('[data-v]');
-  if (v) select(v.dataset.v);
+  if (v) select([v.dataset.v]);
 });
 
 let searchTimer;
@@ -606,15 +825,15 @@ els.search.addEventListener('input', () => {
 els.tabs.addEventListener('click', (e) => {
   const b = e.target.closest('[data-prompt]');
   if (!b) return;
-  state.promptId = b.dataset.prompt;
+  setAssistant(b.dataset.prompt);
   renderPrompt();
 });
 
 els.copy.addEventListener('click', () => copyPrompt().catch(() => toast('Copy failed')));
-els.text.addEventListener('input', updateOpenLink);
+els.text.addEventListener('input', () => { state.promptEdited = true; updateLinks(); });
 // La copia parte subito, nello stesso tocco; la navigazione del link procede da sola.
 els.open.addEventListener('click', () => {
-  const name = PROMPTS.find((p) => p.id === state.promptId).name;
+  const { name } = currentAssistant();
   copyPrompt().catch(() => toast('Copy failed'));
   els.hint.textContent = els.open.href.includes('?q=')
     ? `Prompt sent to ${name}. If it doesn't show up, paste it.`
@@ -626,7 +845,7 @@ window.addEventListener('popstate', route);
 
 // Il pulsante alterna statistiche e changelog.
 els.statsLink.addEventListener('click', () => {
-  if (state.view === 'stats') select(state.current?.version);
+  if (state.view === 'stats') select(state.selected.map((v) => v.version));
   else showStats();
 });
 
@@ -658,6 +877,8 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape' && document.activeElement === els.search && els.search.value) {
     els.search.value = '';
     els.search.dispatchEvent(new Event('input'));
+  } else if (e.key === 'Escape' && state.picking && document.activeElement !== els.text) {
+    stopPicking();
   }
 });
 
@@ -666,6 +887,7 @@ document.addEventListener('keydown', (e) => {
 async function init() {
   els.main.innerHTML = '<div class="status loading">Loading changelogs</div>';
   els.panel.hidden = true;
+  els.dock.hidden = true;
   try {
     const { versions, datesOk } = await loadData();
     if (!versions.length) throw new Error('no versions found');
